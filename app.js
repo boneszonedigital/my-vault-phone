@@ -488,6 +488,7 @@ function plannerRec() {
   return p;
 }
 window.VaultPlanner.init({
+  unlock: what => askUnlock(what),
   getData: () => K ? plannerRec() : null,
   changed: () => { const p = plannerRec(); p.updated = Date.now(); saveSoon(p); renderCounts(); },
   select: sec => setSection(sec),
@@ -560,7 +561,7 @@ function renderList() {
   for (const it of list) {
     const el = document.createElement("div");
     el.className = "item" + (it.id === currentId ? " active" : "");
-    const t = document.createElement("div"); t.className = "t"; t.textContent = (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
+    const t = document.createElement("div"); t.className = "t"; t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
     const m = document.createElement("div"); m.className = "m";
     const pc = (it.photos || []).length ? `📷${it.photos.length} ` : "";
     const nf = (it.fields || []).length;
@@ -612,6 +613,7 @@ function renderEditor() {
     renderFields(it);
   }
   renderPhotos(it);
+  applyLock(it);
   if (!saveTimers.size) $("save-status").textContent = "Saved";
 }
 function renderMoods(it) {
@@ -646,8 +648,42 @@ $("f-tags").oninput = e => { cur().tags = e.target.value.split(",").map(s => s.t
 $("f-date").oninput = e => { cur().date = e.target.value; touch(); };
 $("f-cat").oninput = e => { cur().category = e.target.value; touch(); };
 
+
+// ---------- Locking: a locked item can't be changed or deleted until you unlock it with your password ----------
+async function verifyPassword(pw) { try { await unlockMeta(await dbGet("kv", "meta"), pw); return true; } catch { return false; } }
+async function askUnlock(what) {
+  for (;;) {
+    const pw = await askPassword("Unlock " + what, "Type your vault password to unlock it. Then it can be changed or deleted again.");
+    if (pw === null) return false;
+    if (await verifyPassword(pw)) return true;
+    alert("Wrong password. Try again.");
+  }
+}
+function applyLock(it) {
+  const L = !!(it && it.locked);
+  $("lockbanner").classList.toggle("hidden", !L);
+  $("lockitem-btn").innerHTML = L ? "🔓<span class=\"lb\"> Unlock</span>" : "🔒<span class=\"lb\"> Lock</span>";
+  $("lockitem-btn").classList.toggle("on", L);
+  $("del-btn").classList.toggle("hidden", L);
+  $("photo-btn").classList.toggle("hidden", L);
+  document.querySelectorAll("#edit-wrap .body input, #edit-wrap .body textarea").forEach(e => { e.readOnly = L; });
+  document.querySelectorAll("#edit-wrap .body button:not(.thumb), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
+}
+$("lockitem-btn").onclick = async () => {
+  const it = cur(); if (!it) return;
+  if (it.locked) { if (!(await askUnlock("this entry"))) return; it.locked = false; }
+  else { it.locked = true; toast("🔒 Locked. It can't be changed or deleted until you unlock it."); }
+  touch(); renderList(); renderEditor();
+};
+$("help-btn").onclick = async () => {
+  const line = "Continue My Vault. Code is in github.com/boneszonedigital/my-vault-phone.";
+  try { await navigator.clipboard.writeText(line); } catch {}
+  alert("To change or fix My Vault later, start a new Claude chat and paste this line (it's been copied for you):\n\n" + line);
+};
+
 $("del-btn").onclick = async () => {
   const it = cur(); if (!it) return;
+  if (it.locked) return toast("It\'s locked. Unlock it first.");
   const pc = (it.photos || []).length;
   if (!confirm(`Delete "${it.title || "Untitled"}"${pc ? ` and its ${pc} photo${pc > 1 ? "s" : ""}` : ""}? It will be deleted on all your devices.`)) return;
   const photoIds = (it.photos || []).map(p => p.id);
@@ -693,6 +729,7 @@ async function prepPhoto(file) {
 }
 async function addPhotos(files) {
   const it = cur(); if (!it) return toast("Open an entry first, then add photos.");
+  if (it.locked) return toast("It\'s locked. Unlock it first to add photos.");
   files = [...files]; if (!files.length) return;
   $("save-status").textContent = `Adding ${files.length} photo${files.length > 1 ? "s" : ""}…`;
   let added = 0;
@@ -732,6 +769,7 @@ $("v-prev").onclick = () => { if (vIdx > 0) { vIdx--; showViewerPhoto(); } };
 $("v-next").onclick = () => { if (vIdx < vItem.photos.length - 1) { vIdx++; showViewerPhoto(); } };
 $("viewer").addEventListener("click", e => { if (e.target.id === "viewer") closeViewer(); });
 $("v-del").onclick = async () => {
+  if (vItem && vItem.locked) return toast("It\'s locked. Unlock it first.");
   if (!confirm("Delete this photo from all your devices?")) return;
   const it = vItem; const [p] = it.photos.splice(vIdx, 1);
   touch(); await dropUnreferenced([p.id]);

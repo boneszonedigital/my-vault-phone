@@ -240,22 +240,27 @@ window.VaultPlanner = (() => {
       if (g.parent && goalName(g.parent)) row.append(el("span", { class: "badge", title: "Supports this bigger goal" }, "↑ " + goalName(g.parent)));
       return row;
     }
-    const txt = el("input", { type: "text", class: "todo" + (g.done ? " done" : ""), value: g.text });
+    const txt = el("input", { type: "text", class: "todo" + (g.done ? " done" : ""), value: g.text, readonly: !!g.locked });
     txt.oninput = () => { g.text = txt.value; changed(); };
     row.append(txt);
+    const lockBtn = el("button", { class: "ghost xbtn lockbtn" + (g.locked ? " on" : ""), title: g.locked ? "Locked. Tap to unlock (needs your password)" : "Lock this goal so it can't be changed or deleted", onclick: async () => {
+      if (g.locked) { if (!(await host.unlock("this goal"))) return; g.locked = false; } else g.locked = true;
+      changed(); render();
+    } }, g.locked ? "🔒" : "🔓");
     if (g.level === "10y" || g.level === "5y") {
-      const yr = el("input", { type: "number", class: "num yr", value: g.by || "", title: "Target year", min: 2000, max: 2200 });
+      const yr = el("input", { type: "number", class: "num yr", value: g.by || "", title: "Target year", min: 2000, max: 2200, readonly: !!g.locked });
       yr.onchange = () => { g.by = +yr.value || null; changed(); };
       row.append(el("span", { class: "small" }, "by"), yr);
     }
     const choices = parentChoices(g.level, g.period);
     if (choices.length) {
-      const sel = el("select", { class: "psel", title: "Which bigger goal does this support?" },
+      const sel = el("select", { class: "psel", title: "Which bigger goal does this support?", disabled: !!g.locked },
         el("option", { value: "" }, "↑ supports…"), ...choices.map(c => { const o = el("option", { value: c.id }, "↑ " + c.text); if (c.id === g.parent) o.selected = true; return o; }));
       sel.onchange = () => { g.parent = sel.value || null; changed(); };
       row.append(sel);
     } else if (g.parent && goalName(g.parent)) row.append(el("span", { class: "badge" }, "↑ " + goalName(g.parent)));
-    row.append(el("button", { class: "ghost xbtn", title: "Delete goal", onclick: () => {
+    row.append(lockBtn);
+    if (!g.locked) row.append(el("button", { class: "ghost xbtn", title: "Delete goal", onclick: () => {
       if (!confirm("Delete this goal?")) return;
       const G = D().goals; G.splice(G.indexOf(g), 1); for (const c of G) if (c.parent === g.id) c.parent = null; changed(); render();
     } }, "×"));
@@ -351,7 +356,11 @@ window.VaultPlanner = (() => {
           el("div", { class: "grow" }, el("div", { class: "hname" }, (h.emoji ? h.emoji + " " : "") + h.name), el("div", { class: "small" }, schedText(h))),
           el("div", { class: "hstat" }, el("div", { class: "tv" }, "🔥 " + s.cur), el("div", { class: "small" }, "streak")),
           el("div", { class: "hstat" }, el("div", { class: "tv" }, String(s.best)), el("div", { class: "small" }, "best")),
-          el("button", { class: "ghost", onclick: () => { editing = { id: h.id, name: h.name, emoji: h.emoji, days: (h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6]).slice() }; render(); } }, "Edit")),
+          el("button", { class: "ghost lockbtn" + (h.locked ? " on" : ""), title: h.locked ? "Locked. Tap to unlock (needs your password)" : "Lock this habit so it can't be changed or deleted", onclick: async () => {
+            if (h.locked) { if (!(await host.unlock("this habit"))) return; h.locked = false; } else h.locked = true;
+            changed(); render();
+          } }, h.locked ? "🔒" : "🔓"),
+          !h.locked && el("button", { class: "ghost", onclick: () => { editing = { id: h.id, name: h.name, emoji: h.emoji, days: (h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6]).slice() }; render(); } }, "Edit")),
         el("div", { class: "hgridwrap" }, el("div", { class: "hdow" }, ...DOW.map(d => el("span", {}, d[0]))), grid),
         el("div", { class: "small" }, "Last 5 weeks. Click a square to fix a past day.")));
     }

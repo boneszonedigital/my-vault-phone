@@ -214,3 +214,8 @@ input.tick { width: 20px; height: 20px; accent-color: var(--accent); flex: none;
   nav button.sec { font-size: 11px; }
   .gtabs button { padding: 5px 10px; font-size: 13px; }
 }
+
+/* locking */
+.lockbanner { background: var(--sel); border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+#lockitem-btn.on { background: var(--sel); border-color: var(--accent); }
+.lockbtn { opacity: .45; } .lockbtn.on { opacity: 1; }

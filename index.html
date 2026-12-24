@@ -84,6 +84,7 @@
       <button id="import-btn">📥 Import entries from a backup</button>
       <button id="backup-btn">💾 Download a backup</button>
       <button id="chpw-btn">🔑 Change password</button>
+      <button id="help-btn">ℹ️ How to update My Vault</button>
       <button id="reset-btn">🧹 Remove from this device</button>
       <button id="lock-now">🔒 Lock now</button>
     </div>
@@ -106,9 +107,11 @@
         <button class="ghost back-btn" id="back-btn">‹ Back</button>
         <span class="status" id="save-status">Saved</span>
         <button id="photo-btn" title="Add photos">📷<span class="lb"> Add photos</span></button>
+        <button id="lockitem-btn" title="Lock so it can\'t be changed or deleted">🔒<span class="lb"> Lock</span></button>
         <button class="danger ghost" id="del-btn">Delete</button>
       </div>
       <div class="body">
+        <div class="lockbanner hidden" id="lockbanner">🔒 Locked. It can't be changed or deleted. Tap <b>Unlock</b> at the top to change it (needs your password).</div>
         <input id="f-title" placeholder="Title">
         <div class="row" id="meta-row">
           <div id="date-wrap"><label class="lbl">Date</label><input type="date" id="f-date"></div>

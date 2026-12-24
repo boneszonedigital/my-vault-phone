@@ -267,3 +267,8 @@ nav .toolrow #settings-btn { color: var(--ink); }
 #settings-menu.hidden { display: none; }
 #settings-menu button { text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 8px; }
 #settings-menu button:hover { background: var(--sel); }
+
+/* locking */
+.lockbanner { background: var(--sel); border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+#lockitem-btn.on { background: var(--sel); border-color: var(--accent); }
+.lockbtn { opacity: .45; } .lockbtn.on { opacity: 1; }

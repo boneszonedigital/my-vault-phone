@@ -45,6 +45,7 @@
       <button id="pdf-section-btn">📄 Save section as PDF</button>
       <button id="move-btn">🚚 Move vault file…</button>
       <button id="chpw-btn">🔑 Change password</button>
+      <button id="help-btn">ℹ️ How to update My Vault</button>
       </div>
       <div class="toolrow">
         <button id="settings-btn">⚙️ Settings</button>
@@ -71,9 +72,11 @@
         <span class="status" id="save-status">Saved</span>
         <button id="photo-btn" title="Add photos">📷 Add photos</button>
         <button id="pdf-btn" title="Save this entry as a PDF (then print it if you like)">📄 Save as PDF</button>
+        <button id="lockitem-btn" title="Lock so it can\'t be changed or deleted">🔒<span class="lb"> Lock</span></button>
         <button class="danger ghost" id="del-btn">Delete</button>
       </div>
       <div class="body">
+        <div class="lockbanner hidden" id="lockbanner">🔒 Locked. It can't be changed or deleted. Tap <b>Unlock</b> at the top to change it (needs your password).</div>
         <input id="f-title" placeholder="Title">
         <div class="small stamp" id="f-stamp"></div>
         <div class="row" id="meta-row">

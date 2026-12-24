@@ -241,6 +241,7 @@ function setSection(sec) {
 }
 const isPane = () => section === "money" || section === "today" || section === "habits" || section === "goals";
 window.VaultPlanner.init({
+  unlock: what => askUnlock(what),
   getData: () => S && S.data,
   changed: () => { persistSoon(); renderCounts(); },
   select: sec => setSection(sec),
@@ -341,7 +342,7 @@ function renderList() {
     const el = document.createElement("div");
     el.className = "item" + (it.id === currentId ? " active" : "");
     const t = document.createElement("div"); t.className = "t";
-    t.textContent = (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
+    t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
     const m = document.createElement("div"); m.className = "m";
     const pc = (it.photos || []).length ? `📷${it.photos.length} ` : "";
     if (section === "journal") {
@@ -402,6 +403,7 @@ function renderEditor() {
     renderFields(it);
   }
   renderPhotos(it);
+  applyLock(it);
   if (!dirty) $("save-status").textContent = "Saved · encrypted";
 }
 function renderMoods(it) {
@@ -447,8 +449,42 @@ $("f-date").oninput = e => {
 };
 $("f-cat").oninput = e => { cur().category = e.target.value; touch(); };
 
+
+// ---------- Locking: a locked item can't be changed or deleted until you unlock it with your password ----------
+async function verifyPassword(pw) { try { await openContainer(await window.vaultFS.read(), pw); return true; } catch { return false; } }
+async function askUnlock(what) {
+  for (;;) {
+    const pw = await askPassword("Unlock " + what, "Type your vault password to unlock it. Then it can be changed or deleted again.");
+    if (pw === null) return false;
+    if (await verifyPassword(pw)) return true;
+    alert("Wrong password. Try again.");
+  }
+}
+function applyLock(it) {
+  const L = !!(it && it.locked);
+  $("lockbanner").classList.toggle("hidden", !L);
+  $("lockitem-btn").innerHTML = L ? "🔓<span class=\"lb\"> Unlock</span>" : "🔒<span class=\"lb\"> Lock</span>";
+  $("lockitem-btn").classList.toggle("on", L);
+  $("del-btn").classList.toggle("hidden", L);
+  $("photo-btn").classList.toggle("hidden", L);
+  document.querySelectorAll("#edit-wrap .body input, #edit-wrap .body textarea").forEach(e => { e.readOnly = L; });
+  document.querySelectorAll("#edit-wrap .body button:not(.thumb), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
+}
+$("lockitem-btn").onclick = async () => {
+  const it = cur(); if (!it) return;
+  if (it.locked) { if (!(await askUnlock("this entry"))) return; it.locked = false; }
+  else { it.locked = true; toast("🔒 Locked. It can't be changed or deleted until you unlock it."); }
+  touch(); renderList(); renderEditor();
+};
+$("help-btn").onclick = async () => {
+  const line = "Continue My Vault. Code is in github.com/boneszonedigital/my-vault-phone.";
+  try { await navigator.clipboard.writeText(line); } catch {}
+  alert("To change or fix My Vault later, start a new Claude chat and paste this line (it's been copied for you):\n\n" + line);
+};
+
 $("del-btn").onclick = () => {
   const it = cur(); if (!it) return;
+  if (it.locked) return toast("It\'s locked. Unlock it first.");
   const pc = (it.photos || []).length;
   if (!confirm(`Delete "${it.title || "Untitled"}"${pc ? ` and its ${pc} photo${pc > 1 ? "s" : ""}` : ""}? This cannot be undone.`)) return;
   S.data.items = S.data.items.filter(i => i.id !== it.id);
@@ -493,6 +529,7 @@ async function prepPhoto(file) {
 }
 async function addPhotos(files) {
   const it = cur(); if (!it) return toast("Open or create an entry first, then add photos.");
+  if (it.locked) return toast("It\'s locked. Unlock it first to add photos.");
   files = [...files].filter(f => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
   if (!files.length) return;
   const snap = S; let added = 0;
@@ -545,6 +582,7 @@ $("v-prev").onclick = () => { if (vIdx > 0) { vIdx--; showViewerPhoto(); } };
 $("v-next").onclick = () => { if (vIdx < vItem.photos.length - 1) { vIdx++; showViewerPhoto(); } };
 $("viewer").addEventListener("click", e => { if (e.target.id === "viewer") closeViewer(); });
 $("v-del").onclick = () => {
+  if (vItem && vItem.locked) return toast("It\'s locked. Unlock it first.");
   if (!confirm("Delete this photo? This cannot be undone.")) return;
   const [p] = vItem.photos.splice(vIdx, 1);
   const u = urlCache.get(p.id); if (u) { URL.revokeObjectURL(u); urlCache.delete(p.id); }
