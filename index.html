@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://login.microsoftonline.com https://login.live.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.onedrive.com https://onedrive.live.com https://api.onedrive.com https://*.files.1drv.com; frame-src 'self' https://login.microsoftonline.com https://login.live.com; form-action https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'none'; worker-src 'self'; manifest-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6b5b95">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>My Vault</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ SETUP (first time on this device) ============ -->
+<section id="setup" class="screen hidden">
+  <div class="lockbox">
+    <h1>📔 My Vault</h1>
+
+    <div id="st-client" class="hidden">
+      <p>Step 1 of 2: paste the <b>Application (client) ID</b> from your Microsoft app registration.</p>
+      <input id="client-id" placeholder="e.g. 1a2b3c4d-1234-5678-9abc-1234567890ab" autocomplete="off" spellcheck="false">
+      <div class="err" id="client-err"></div>
+      <button class="primary wide" id="client-save">Continue</button>
+      <p class="small">You only do this once per device. The setup guide shows where to find it.</p>
+      <p class="small gap-top">Not ready to set up syncing?</p>
+      <button class="wide" id="local-btn">📱 Use on this phone only for now</button>
+    </div>
+
+    <div id="st-connect" class="hidden">
+      <p>Step 2 of 2: connect your OneDrive. Your diary is encrypted on this device <b>before</b> it's uploaded. Microsoft only ever stores scrambled data.</p>
+      <button class="primary wide" id="connect-btn">Connect OneDrive</button>
+      <div class="err" id="connect-err"></div>
+      <p class="small"><button class="linkish" id="change-client">Change client ID</button></p>
+    </div>
+
+    <div id="st-wait" class="hidden"><p id="wait-msg">Checking your OneDrive…</p></div>
+
+    <form id="st-join" class="hidden" autocomplete="off">
+      <p>Found your vault in OneDrive. Enter your vault password to set up this device.</p>
+      <input type="password" id="join-pw" placeholder="Vault password">
+      <div class="err" id="join-err"></div>
+      <button class="primary wide" type="submit" id="join-btn">Unlock</button>
+    </form>
+
+    <form id="st-create" class="hidden" autocomplete="off">
+      <p>Create a password for your vault. You'll use it on every device.</p>
+      <input type="password" id="new-pw1" placeholder="Password (at least 8 characters)">
+      <input type="password" id="new-pw2" placeholder="Confirm password">
+      <div class="err" id="create-err"></div>
+      <button class="primary wide" type="submit" id="create-btn">Create vault</button>
+      <p class="small">⚠️ <b>There is no password recovery.</b> If you forget it, nobody can open the vault, including you. Write it down and keep it safe.</p>
+    </form>
+  </div>
+</section>
+
+<!-- ============ LOCK SCREEN ============ -->
+<section id="lock" class="screen hidden">
+  <form class="lockbox" id="lock-form" autocomplete="off">
+    <h1>🔒 My Vault</h1>
+    <p id="lock-msg">Enter your password to unlock.</p>
+    <input type="password" id="pw1" placeholder="Password">
+    <div class="err" id="lock-err"></div>
+    <button class="primary wide" id="lock-btn" type="submit">Unlock</button>
+    <p class="small gap-top" id="lock-foot">Works offline. Changes sync to OneDrive when you're connected.</p>
+  </form>
+</section>
+
+<!-- ============ MAIN APP ============ -->
+<section id="app" class="hidden">
+  <nav id="nav">
+    <div class="brand">📔 My Vault</div>
+    <button class="sec" data-sec="today"><span class="ic">☀️</span><span class="lb">Today</span> <span class="count" id="c-today"></span></button>
+    <button class="sec" data-sec="habits"><span class="ic">✅</span><span class="lb">Habits</span> <span class="count" id="c-habits"></span></button>
+    <button class="sec" data-sec="goals"><span class="ic">🎯</span><span class="lb">Goals</span></button>
+    <button class="sec" data-sec="journal"><span class="ic">📖</span><span class="lb">Journal</span> <span class="count" id="c-journal"></span></button>
+    <button class="sec" data-sec="notes"><span class="ic">📝</span><span class="lb">Notes</span> <span class="count" id="c-notes"></span></button>
+    <button class="sec more-btn" id="more-btn"><span class="ic">⋯</span><span class="lb">More</span></button>
+    <div class="spacer"></div>
+    <div class="tools" id="tools">
+      <button id="sync-btn">🔄 Sync now</button>
+      <button id="import-btn">📥 Import entries from a backup</button>
+      <button id="backup-btn">💾 Download a backup</button>
+      <button id="chpw-btn">🔑 Change password</button>
+      <button id="reset-btn">🧹 Remove from this device</button>
+      <button id="lock-now">🔒 Lock now</button>
+    </div>
+  </nav>
+
+  <div id="listpane">
+    <div class="top">
+      <input id="search" placeholder="Search…" type="search">
+      <button class="primary" id="new-btn" title="New entry">＋ New</button>
+    </div>
+    <button id="sync-pill" class="sync-pill" title="Sync now">☁ …</button>
+    <div id="list"></div>
+  </div>
+
+  <section id="planner"></section>
+  <main id="editor">
+    <div class="noentry" id="noentry">Select an entry, or tap <b>＋ New</b> to start writing.</div>
+    <div id="edit-wrap" class="hidden">
+      <div class="bar">
+        <button class="ghost back-btn" id="back-btn">‹ Back</button>
+        <span class="status" id="save-status">Saved</span>
+        <button id="photo-btn" title="Add photos">📷<span class="lb"> Add photos</span></button>
+        <button class="danger ghost" id="del-btn">Delete</button>
+      </div>
+      <div class="body">
+        <input id="f-title" placeholder="Title">
+        <div class="row" id="meta-row">
+          <div id="date-wrap"><label class="lbl">Date</label><input type="date" id="f-date"></div>
+          <div id="cat-wrap"><label class="lbl">Category</label>
+            <input id="f-cat" list="cats" placeholder="e.g. IDs, Medical, Accounts">
+            <datalist id="cats"></datalist>
+          </div>
+          <div><label class="lbl">Tags</label><input id="f-tags" placeholder="comma, separated"></div>
+        </div>
+        <div id="mood-wrap"><label class="lbl">Mood</label><div class="moods" id="moods"></div></div>
+        <div id="fields-wrap">
+          <label class="lbl">Details</label>
+          <div id="fields"></div>
+          <button id="add-field">＋ Add detail</button>
+        </div>
+        <div id="photos-wrap" class="hidden">
+          <label class="lbl">Photos</label>
+          <div id="photos"></div>
+        </div>
+        <div><label class="lbl" id="body-lbl">Entry</label><textarea id="f-body"></textarea></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<input type="file" id="photo-input" accept="image/*" multiple class="hidden">
+<input type="file" id="import-input" accept=".vault,.json,application/octet-stream" class="hidden">
+
+<div id="viewer" class="hidden">
+  <button class="vbtn" id="v-prev" title="Previous">‹</button>
+  <img id="v-img" alt="">
+  <button class="vbtn" id="v-next" title="Next">›</button>
+  <div class="vbar">
+    <button id="v-save">Save a copy</button>
+    <button id="v-del" class="danger">Delete photo</button>
+    <button id="v-close">Close</button>
+  </div>
+</div>
+
+<dialog id="dlg-pw">
+  <h3>Change password</h3>
+  <p class="small">Changes it on every device. Other devices will ask for the new password next time they unlock.</p>
+  <input type="password" id="cp-old" placeholder="Current password">
+  <input type="password" id="cp-new1" placeholder="New password (8+ characters)">
+  <input type="password" id="cp-new2" placeholder="Confirm new password">
+  <div class="err" id="cp-err"></div>
+  <div class="actions"><button id="cp-cancel">Cancel</button><button class="primary" id="cp-ok">Change</button></div>
+</dialog>
+<dialog id="dlg-ask">
+  <h3 id="ask-title">Password</h3>
+  <p class="small" id="ask-text"></p>
+  <input type="password" id="ask-pw" placeholder="Password">
+  <div class="err" id="ask-err"></div>
+  <div class="actions"><button id="ask-cancel">Cancel</button><button class="primary" id="ask-ok">OK</button></div>
+</dialog>
+
+<div id="toast" class="hidden"></div>
+<script src="config.js"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="planner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
