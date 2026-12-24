@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>My Vault</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ LOCK SCREEN ============ -->
+<section id="lock">
+  <div class="lockbox">
+    <h1>🔒 My Vault</h1>
+    <p id="lock-msg">Loading…</p>
+    <form id="lock-form" autocomplete="off">
+      <input type="password" id="pw1" placeholder="Password" autofocus>
+      <input type="password" id="pw2" placeholder="Confirm password" class="hidden">
+      <div class="err" id="lock-err"></div>
+      <button class="primary" id="lock-btn" type="submit">Unlock</button>
+    </form>
+    <p class="small lockfoot" id="lock-foot"></p>
+    <p class="small" id="restore-line">Have a backup? <button class="linkish" id="restore-btn" type="button">Restore from backup file</button></p>
+  </div>
+</section>
+
+<!-- ============ MAIN APP ============ -->
+<section id="app" class="hidden">
+  <nav>
+    <div class="brand">📔 My Vault</div>
+    <button class="sec" data-sec="today">☀️ Today <span class="count" id="c-today"></span></button>
+    <button class="sec" data-sec="habits">✅ Habits <span class="count" id="c-habits"></span></button>
+    <button class="sec" data-sec="goals">🎯 Goals</button>
+    <button class="sec" data-sec="journal">📖 Journal <span class="count" id="c-journal"></span></button>
+    <button class="sec" data-sec="info">🪪 Personal Info <span class="count" id="c-info"></span></button>
+    <button class="sec" data-sec="notes">📝 Notes <span class="count" id="c-notes"></span></button>
+    <button class="sec" data-sec="money">💰 Money</button>
+    <div class="spacer"></div>
+    <div class="tools">
+      <div id="settings-menu" class="hidden">
+      <button id="backup-btn">💾 Save a backup copy</button>
+      <button id="restore-btn2">📂 Restore a backup</button>
+      <button id="import-btn">📥 Import from browser version</button>
+      <button id="folder-btn">📁 Show vault file</button>
+      <button id="pdf-section-btn">📄 Save section as PDF</button>
+      <button id="move-btn">🚚 Move vault file…</button>
+      <button id="chpw-btn">🔑 Change password</button>
+      </div>
+      <div class="toolrow">
+        <button id="settings-btn">⚙️ Settings</button>
+        <button id="lock-now" title="Lock now (Ctrl+L)">🔒 Lock</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="listpane">
+    <div class="top">
+      <input id="search" placeholder="Search…" type="search">
+      <button class="primary" id="new-btn" title="New entry (Ctrl+N)">＋ New</button>
+    </div>
+    <div id="tagbar"></div>
+    <div id="list"></div>
+  </div>
+
+  <section id="money"></section>
+  <section id="planner"></section>
+  <main id="editor">
+    <div class="noentry" id="noentry">Select an entry, or click <b>＋ New</b> to start writing.</div>
+    <div id="edit-wrap" class="hidden">
+      <div class="bar">
+        <span class="status" id="save-status">Saved</span>
+        <button id="photo-btn" title="Add photos">📷 Add photos</button>
+        <button id="pdf-btn" title="Save this entry as a PDF (then print it if you like)">📄 Save as PDF</button>
+        <button class="danger ghost" id="del-btn">Delete</button>
+      </div>
+      <div class="body">
+        <input id="f-title" placeholder="Title">
+        <div class="small stamp" id="f-stamp"></div>
+        <div class="row" id="meta-row">
+          <div id="date-wrap"><label class="lbl">Date</label><input type="date" id="f-date"></div>
+          <div id="cat-wrap"><label class="lbl">Category</label>
+            <input id="f-cat" list="cats" placeholder="e.g. IDs, Medical, Accounts, Contacts">
+            <datalist id="cats"></datalist>
+          </div>
+          <div id="tags-wrap"><label class="lbl">Tags</label><input id="f-tags" placeholder="comma, separated"><div id="tag-sugg"></div></div>
+        </div>
+        <div id="mood-wrap"><label class="lbl">Mood</label><div class="moods" id="moods"></div></div>
+        <div id="fields-wrap">
+          <label class="lbl">Details</label>
+          <div id="fields"></div>
+          <button id="add-field">＋ Add detail</button>
+        </div>
+        <div id="photos-wrap" class="hidden">
+          <label class="lbl">Photos</label>
+          <div id="photos"></div>
+        </div>
+        <div><label class="lbl" id="body-lbl">Entry</label><textarea id="f-body"></textarea></div>
+        <p class="small">Tip: you can also drag photos onto this page, or paste one with Ctrl+V.</p>
+      </div>
+    </div>
+    <div id="drop-hint" class="hidden">Drop photos to add them to this entry</div>
+  </main>
+</section>
+
+<input type="file" id="photo-input" accept="image/*" multiple class="hidden">
+
+<!-- Photo viewer -->
+<div id="viewer" class="hidden">
+  <button class="vbtn" id="v-prev" title="Previous">‹</button>
+  <img id="v-img" alt="">
+  <button class="vbtn" id="v-next" title="Next">›</button>
+  <div class="vbar">
+    <button id="v-save">Save a copy…</button>
+    <button id="v-del" class="danger">Delete photo</button>
+    <button id="v-close">Close (Esc)</button>
+  </div>
+</div>
+
+<!-- Dialogs -->
+<dialog id="dlg-pw">
+  <h3>Change password</h3>
+  <input type="password" id="cp-old" placeholder="Current password">
+  <input type="password" id="cp-new1" placeholder="New password (8+ characters)">
+  <input type="password" id="cp-new2" placeholder="Confirm new password">
+  <div class="err" id="cp-err"></div>
+  <div class="actions"><button id="cp-cancel">Cancel</button><button class="primary" id="cp-ok">Change</button></div>
+</dialog>
+<dialog id="dlg-ask">
+  <h3 id="ask-title">Password</h3>
+  <p class="small" id="ask-text"></p>
+  <input type="password" id="ask-pw" placeholder="Password">
+  <div class="err" id="ask-err"></div>
+  <div class="actions"><button id="ask-cancel">Cancel</button><button class="primary" id="ask-ok">OK</button></div>
+</dialog>
+
+<script src="money.js"></script>
+<script src="planner.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
