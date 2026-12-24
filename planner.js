@@ -46,16 +46,17 @@ window.VaultPlanner = (() => {
   // First time a day is opened, bring along unfinished to-dos from the most recent earlier day.
   function rollover() {
     const T = D().today, t = todayKey();
-    if (T.days[t]) return;
+    if (T.days[t] && (T.days[t].rolled || T.days[t].rolled === undefined && !T.days[t].planned)) return;
     const prev = Object.keys(T.days).filter(k => k < t).sort().pop();
-    const top = [];
+    const carried = [];
     if (prev) for (const it of T.days[prev].top) {
       if (!it.done && !it.movedTo && it.text.trim()) {
-        top.push({ id: uid(), text: it.text, done: false, carriedFrom: it.carriedFrom || prev });
+        carried.push({ id: uid(), text: it.text, done: false, carriedFrom: it.carriedFrom || prev });
         it.movedTo = t;
       }
     }
-    T.days[t] = { top };
+    const planned = T.days[t] ? T.days[t].top : [];   // to-dos you set ahead of time come first
+    T.days[t] = { top: [...planned, ...carried], rolled: true };
     changed();
   }
   const dayRec = (k, create) => { const T = D().today; if (!T.days[k] && create) T.days[k] = { top: [] }; return T.days[k]; };
@@ -92,18 +93,19 @@ window.VaultPlanner = (() => {
     const wrap = el("div", { class: "mbody planner" });
 
     wrap.append(el("div", { class: "mhead" },
-      el("h2", {}, isToday ? "☀️ Today" : "📅 " + shortDate(k)),
+      el("h2", {}, isToday ? "☀️ Today" : k === addDays(t, 1) ? "🌙 Tomorrow" : "📅 " + shortDate(k)),
       el("span", { class: "small" }, longDate(k)),
       el("span", { class: "grow" }),
       el("div", { class: "mpick" },
         el("button", { title: "Previous day", onclick: () => { viewDay = addDays(k, -1); render(); } }, "‹"),
         !isToday && el("button", { onclick: () => { viewDay = null; render(); } }, "Back to today"),
-        el("button", { title: "Next day", disabled: isToday, onclick: () => { viewDay = addDays(k, 1); render(); } }, "›"))));
+        el("button", { title: "Next day", onclick: () => { viewDay = addDays(k, 1); render(); } }, "›"))));
 
     // Top 3
-    const top = el("div", { class: "msec" }, el("h3", {}, isToday ? "🎯 Top 3 for today" : "🎯 Top 3"));
+    const future = k > t;
+    const top = el("div", { class: "msec" }, el("h3", {}, isToday ? "🎯 Top 3 for today" : future ? "🎯 Plan your top 3" : "🎯 Top 3"));
     const items = rec.top;
-    const addItem = text => { const r = dayRec(k, true); const it = { id: uid(), text, done: false }; r.top.push(it); changed(); return it; };
+    const addItem = text => { const r = dayRec(k, true); if (k > t) r.planned = true; else if (k === t) r.rolled = true; const it = { id: uid(), text, done: false }; r.top.push(it); changed(); return it; };
     items.forEach((it, i) => {
       const box = el("input", { type: "checkbox", class: "tick" }); box.checked = it.done;
       box.onchange = () => { it.done = box.checked; changed(); render(); };
@@ -146,7 +148,7 @@ window.VaultPlanner = (() => {
     const chips = el("div", { class: "hchips" });
     for (const h of hs) {
       const s = streaks(h);
-      chips.append(el("button", { class: "hchip" + (h.log[k] ? " on" : ""), title: h.log[k] ? "Done. Click to undo" : "Click to mark done", onclick: () => toggleHabit(h, k) },
+      chips.append(el("button", { class: "hchip" + (h.log[k] ? " on" : ""), disabled: future, title: future ? "You can check this off on the day" : h.log[k] ? "Done. Click to undo" : "Click to mark done", onclick: () => toggleHabit(h, k) },
         el("span", { class: "hcheck" }, h.log[k] ? "✓" : ""), (h.emoji ? h.emoji + " " : "") + h.name,
         s.cur > 0 && el("span", { class: "streak" }, "🔥" + s.cur)));
     }
