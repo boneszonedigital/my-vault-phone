@@ -1,4 +1,11 @@
-# My Vault (phone)
+# My Vault
+
+> **To change or fix My Vault later:** start a new Claude chat and paste:
+> `Continue My Vault. Code is in github.com/boneszonedigital/my-vault-phone.`
+
+Phone app: this folder. Computer (Windows) app: the `desktop` folder. Plan: `PLAN.md`.
+
+## Phone app
 
 A private, password-protected journal, planner and notes app for your phone.
 
