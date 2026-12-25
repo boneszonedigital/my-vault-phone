@@ -536,8 +536,10 @@ function setSection(sec) {
   section = sec; currentId = null; $("search").value = "";
   document.body.classList.remove("m-edit");
   document.querySelectorAll("nav button.sec[data-sec], nav button.sec2[data-sec]").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
-  $("more-btn").classList.toggle("active", ["compass", "quotes", "learned", "recordings"].includes(sec));
+  $("more-btn").classList.toggle("active", ["compass", "quotes", "learned", "recordings", "books"].includes(sec));
   $("bulk-btn").classList.toggle("hidden", sec !== "quotes");
+  $("bookprompt-btn").classList.toggle("hidden", sec !== "books");
+  $("secfb-btn").classList.toggle("hidden", !["journal", "notes", "quotes", "learned", "recordings", "books"].includes(sec));
   $("search").placeholder = window.VaultCollection.is(sec) ? "Search " + window.VaultCollection.SECTIONS[sec].label.toLowerCase() + "…" : "Search…";
   const pane = PANES.includes(sec);
   document.body.classList.toggle("planner-mode", pane);
@@ -654,6 +656,15 @@ $("add-field").onclick = () => { const it = cur(); it.fields = it.fields || []; 
 $("f-title").oninput = e => { cur().title = e.target.value; touch(); };
 $("f-body").oninput = e => { cur().body = e.target.value; window.VaultCollection.onBody(cur()); touch(); };
 $("bulk-btn").onclick = () => window.VaultCollection.bulkDialog();
+$("bookprompt-btn").onclick = () => window.VaultCollection.copyBookPrompt();
+$("secfb-btn").onclick = () => window.VaultPlanner.sectionFeedback(section);
+$("fb-btn").onclick = () => {
+  const it = cur(); if (!it) return;
+  it.feedback = it.feedback || [];
+  const name = window.VaultCollection.is(it.section) ? window.VaultCollection.title(it) : (it.title || "Untitled");
+  window.VaultCollection.feedback({ title: (window.VaultCollection.KIND[it.section] || "Entry") + ": " + name, text: window.VaultCollection.entryText(it), history: it.feedback,
+    save: () => { const c = cur(); if (c && c.id === it.id) { touch(); window.VaultCollection.decorate(it); } else { it.updated = Date.now(); saveSoon(it); } } });
+};
 window.VaultCollection.init({
   add: it => { items.set(it.id, it); saveSoon(it); renderList(); },
   areas: () => K ? window.VaultPlanner.areas() : [],
@@ -683,7 +694,7 @@ function applyLock(it) {
   $("del-btn").classList.toggle("hidden", L);
   $("photo-btn").classList.toggle("hidden", L);
   document.querySelectorAll("#edit-wrap .body input, #edit-wrap .body textarea").forEach(e => { e.readOnly = L; });
-  document.querySelectorAll("#edit-wrap .body button:not(.thumb), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
+  document.querySelectorAll("#edit-wrap .body button:not(.thumb):not(.keep), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
 }
 $("lockitem-btn").onclick = async () => {
   const it = cur(); if (!it) return;

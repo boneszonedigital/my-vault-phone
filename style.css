@@ -254,3 +254,29 @@ button.ev.yes.on { background: #dff3e4; border-color: #3a9a5b; }
 button.ev.partly.on { background: #fff3d6; border-color: #c99a2e; }
 button.ev.no.on { background: #f9e0e0; border-color: #c25050; }
 .cweek { margin-top: 6px; }
+
+/* feedback, books, practice */
+dialog.fbdlg { width: min(680px, 96vw); max-height: 92vh; overflow-y: auto; }
+.fbchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.fbchips button.on { background: var(--sel); border-color: var(--accent); font-weight: 600; }
+textarea.fbprev { width: 100%; min-height: 140px; font-size: 13px; color: var(--muted); }
+textarea.fbans { width: 100%; min-height: 140px; }
+.fbhist details { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.fbhist summary { cursor: pointer; font-size: 14px; }
+.fbtext { white-space: pre-wrap; font-size: 14px; margin-top: 6px; }
+.fbbtn { white-space: nowrap; }
+.fbfoot { margin: 14px 0 4px; text-align: center; }
+.bookx { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.card-row { display: flex; gap: 6px; align-items: center; }
+.card-row input { flex: 1; min-width: 0; } .card-row select { width: auto; max-width: 120px; }
+.addrow { align-self: flex-start; }
+.flash { border: 2px solid var(--accent); border-radius: 14px; padding: 26px 18px; margin: 10px 0; text-align: center; cursor: pointer; min-height: 140px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.flash.back { background: var(--sel); }
+.flash .ftext { font-size: 20px; line-height: 1.4; }
+dialog .actions .grow { flex: 1; }
+.practice .ptext { font-size: 17px; font-weight: 600; }
+.pgrid { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; margin: 8px 0; }
+.pcell { aspect-ratio: 1; border-radius: 4px; background: var(--line); }
+.pcell.on { background: var(--accent); } .pcell.today { outline: 2px solid var(--accent); } .pcell.fut { opacity: .4; }
+#bookprompt-btn, #secfb-btn { white-space: nowrap; }
+.compass input.cname { flex: 1 1 0; min-width: 0; } .compass .chead > .grow { display: none; }

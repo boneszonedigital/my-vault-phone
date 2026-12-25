@@ -234,6 +234,8 @@ function setSection(sec) {
   document.body.classList.toggle("money-mode", sec === "money");
   document.body.classList.toggle("planner-mode", PANES.includes(sec));
   $("bulk-btn").classList.toggle("hidden", sec !== "quotes");
+  $("bookprompt-btn").classList.toggle("hidden", sec !== "books");
+  $("secfb-btn").classList.toggle("hidden", !["journal", "notes", "quotes", "learned", "recordings", "books"].includes(sec));
   if (sec === "money") { window.VaultPlanner.clear(); window.VaultMoney.show(); renderCounts(); return; }
   window.VaultMoney.clear();
   if (PANES.includes(sec)) { window.VaultPlanner.show(sec); renderCounts(); return; }
@@ -271,7 +273,7 @@ function matches(it, q) {
   return q.toLowerCase().split(/\s+/).every(w => w.startsWith("#") && w.length > 1 ? tags.includes(w.slice(1)) : hay.includes(w));
 }
 function renderCounts() {
-  for (const s of ["journal","info","notes","quotes","learned","recordings"]) $("c-" + s).textContent = itemsIn(s).length || "";
+  for (const s of ["journal","info","notes","quotes","learned","recordings","books"]) $("c-" + s).textContent = itemsIn(s).length || "";
   // Today: to-dos left; Habits: habits still to do today
   const t = today(), d = S.data, rec = d.today && d.today.days[t];
   const left = rec ? rec.top.filter(x => !x.done && !x.movedTo && x.text.trim()).length : 0;
@@ -444,6 +446,15 @@ $("add-field").onclick = () => { const it = cur(); it.fields = it.fields || []; 
 $("f-title").oninput = e => { cur().title = e.target.value; touch(); };
 $("f-body").oninput = e => { cur().body = e.target.value; window.VaultCollection.onBody(cur()); touch(); };
 $("bulk-btn").onclick = () => window.VaultCollection.bulkDialog();
+$("bookprompt-btn").onclick = () => window.VaultCollection.copyBookPrompt();
+$("secfb-btn").onclick = () => window.VaultPlanner.sectionFeedback(section);
+$("fb-btn").onclick = () => {
+  const it = cur(); if (!it) return;
+  it.feedback = it.feedback || [];
+  const name = window.VaultCollection.is(it.section) ? window.VaultCollection.title(it) : (it.title || "Untitled");
+  window.VaultCollection.feedback({ title: (window.VaultCollection.KIND[it.section] || "Entry") + ": " + name, text: window.VaultCollection.entryText(it), history: it.feedback,
+    save: () => { const c = cur(); if (c && c.id === it.id) { touch(); window.VaultCollection.decorate(it); } else { it.updated = Date.now(); persistSoon(); } } });
+};
 window.VaultCollection.init({
   add: it => { S.data.items.push(it); persistSoon(); renderCounts(); renderList(); },
   areas: () => S ? window.VaultPlanner.areas() : [],
@@ -482,7 +493,7 @@ function applyLock(it) {
   $("del-btn").classList.toggle("hidden", L);
   $("photo-btn").classList.toggle("hidden", L);
   document.querySelectorAll("#edit-wrap .body input, #edit-wrap .body textarea").forEach(e => { e.readOnly = L; });
-  document.querySelectorAll("#edit-wrap .body button:not(.thumb), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
+  document.querySelectorAll("#edit-wrap .body button:not(.thumb):not(.keep), #edit-wrap .body select, #edit-wrap .body input[type=date]").forEach(e => { e.disabled = L; });
 }
 $("lockitem-btn").onclick = async () => {
   const it = cur(); if (!it) return;

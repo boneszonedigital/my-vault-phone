@@ -129,6 +129,7 @@ window.VaultPlanner = (() => {
 
     const daily = collectionCard(); if (daily) wrap.append(daily);
     const morning = morningCard(k, t); if (morning) wrap.append(morning);
+    if (isToday && D().compass.practice) wrap.append(practiceCard(true));
 
     // Top 3
     const future = k > t;
@@ -235,6 +236,7 @@ window.VaultPlanner = (() => {
       el("span", { class: "small" }, (it.body || "").slice(0, 60))));
     if (!js.length) jsec.append(el("p", { class: "small" }, isToday ? "Nothing written yet today." : "No journal entries this day."));
     wrap.append(jsec);
+    wrap.append(el("div", { class: "fbfoot" }, fbButton("day:" + k, (isToday ? "Today" : shortDate(k)) + " in My Vault", () => dayText(k))));
     return wrap;
   }
 
@@ -326,7 +328,7 @@ window.VaultPlanner = (() => {
     const vision = gLevel === "10y" || gLevel === "5y";
     const p = vision ? "vision" : (gPeriod || periodOf(gLevel, todayKey()));
     const isNow = vision || p === periodOf(gLevel, todayKey());
-    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🎯 Goals"), el("span", { class: "grow" })));
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🎯 Goals"), el("span", { class: "grow" }), fbButton("page:goals", "All my goals", goalsText)));
     wrap.append(el("div", { class: "gtabs" }, ...LEVELS.map(l => el("button", { class: l.id === gLevel ? "on" : "", onclick: () => { gLevel = l.id; gPeriod = null; render(); } }, l.icon + " " + l.tab))));
     // bigger picture: the level above
     const choices = parentChoices(gLevel, p);
@@ -378,8 +380,9 @@ window.VaultPlanner = (() => {
   /* ---------- 🧭 My compass ---------- */
   function compassPage() {
     const wrap = el("div", { class: "mbody planner" });
-    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🧭 My compass"), el("span", { class: "grow" })),
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🧭 My compass"), el("span", { class: "grow" }), fbButton("page:compass", "My whole compass", () => areas().map(areaText).join("\n\n-----\n\n") + practiceText())),
       el("p", { class: "small" }, "Who you want to be in each part of life. Goals, habits, quotes and lessons link here, so you can see everything for one area in one place."));
+    wrap.append(practiceCard(false));
     const items = host.getData().items;
     const LV = { "10y": "10 yr", "5y": "5 yr", "1y": "1 yr", q: "Qtr", m: "Month", w: "Week" };
     for (const a of areas()) {
@@ -391,7 +394,7 @@ window.VaultPlanner = (() => {
         if (L) { if (!(await host.unlock("this compass area"))) return; a.locked = false; } else a.locked = true;
         changed(); render();
       } }, L ? "🔒" : "🔓");
-      card.append(el("div", { class: "chead" }, el("span", { class: "cicon" }, a.icon), name, el("span", { class: "grow" }), lockBtn),
+      card.append(el("div", { class: "chead" }, el("span", { class: "cicon" }, a.icon), name, el("span", { class: "grow" }), fbButton("area:" + a.id, "My compass: " + a.name, () => areaText(a), true), lockBtn),
         el("div", { class: "small" }, a.covers || ""));
       const field = (label, key, ph) => {
         const i = el("input", { type: "text", value: a[key] || "", placeholder: ph, readonly: L });
@@ -441,7 +444,13 @@ window.VaultPlanner = (() => {
         }
         if (col.length > 6) linked.append(el("div", { class: "small" }, `…and ${col.length - 6} more. Search for “${a.name}” to see them all.`));
       }
-      if (!gs.length && !hs.length && !col.length) linked.append(el("p", { class: "small" }, "Nothing linked yet. Pick this area on a goal, a habit, or a quote, and it shows up here."));
+      const bl = bookLessons(a.id);
+      if (bl.length) {
+        linked.append(el("div", { class: "lbl" }, "📕 Lessons from books"));
+        for (const { l, it } of bl) linked.append(el("div", { class: "lrow idea-row", onclick: () => host.openItem(it.id) },
+          el("span", { class: "grow" }, l.text), el("span", { class: "small" }, it.title || "")));
+      }
+      if (!gs.length && !hs.length && !col.length && !bl.length) linked.append(el("p", { class: "small" }, "Nothing linked yet. Pick this area on a goal, a habit, or a quote, and it shows up here."));
       card.append(linked);
       wrap.append(card);
     }
@@ -549,11 +558,106 @@ window.VaultPlanner = (() => {
     return r;
   }
 
+  /* ---------- 🤖 Feedback on pages and areas ---------- */
+  function fbStore(key) { const d = D(); d.feedback = d.feedback || {}; return d.feedback[key] = d.feedback[key] || []; }
+  function fbButton(key, title, build, small) {
+    const n = ((D().feedback || {})[key] || []).length;
+    return el("button", { class: "ghost fbbtn", title: "Copy this out to get feedback from Claude, then paste the answer back", onclick: () => {
+      window.VaultCollection.feedback({ title, text: build(), history: fbStore(key), save: () => { changed(); render(); } });
+    } }, small ? "🤖" + (n ? " " + n : "") : "🤖 Feedback" + (n ? ` (${n})` : ""));
+  }
+  const LVN = { "10y": "10-year", "5y": "5-year", "1y": "1-year", q: "Quarter", m: "Month", w: "Week" };
+  const gLine = g => `- [${g.done ? "x" : " "}] (${LVN[g.level]}${g.period ? " " + g.period : ""}${g.by ? ", by " + g.by : ""}) ${g.text}` + (areaOf(g) ? ` · ${areaById(areaOf(g)) ? areaById(areaOf(g)).name : ""}` : "") + (g.parent && goalName(g.parent) ? ` · supports: ${goalName(g.parent)}` : "");
+  function goalsText() {
+    const gs = D().goals; if (!gs.length) return "(No goals yet.)";
+    return "My goals, from 10 years down to this week:\n" + ["10y", "5y", "1y", "q", "m", "w"].flatMap(lv => gs.filter(g => g.level === lv).map(gLine)).join("\n");
+  }
+  function habitLine(h) {
+    const st = streaks(h), t = todayKey(); let done = 0, sched = 0;
+    for (let i = 0; i < 14; i++) { const k = addDays(t, -i); if (k < h.created) break; if (scheduled(h, k)) { sched++; if (h.log[k]) done++; } }
+    return `- ${h.name} (${schedText(h)}): current streak ${st.cur}, best ${st.best}, done ${done} of ${sched} times in the last 2 weeks` + (habitArea(h) && areaById(habitArea(h)) ? ` · ${areaById(habitArea(h)).name}` : "") + (h.goal && goalName(h.goal) ? ` · supports: ${goalName(h.goal)}` : "");
+  }
+  const habitsText = () => { const hs = D().habits.filter(h => !h.archived); return hs.length ? "My habits:\n" + hs.map(habitLine).join("\n") : "(No habits yet.)"; };
+  function areaText(a) {
+    const out = [`Compass area: ${a.name}` + (a.covers ? ` (${a.covers})` : ""), `Who I am at my best: ${a.best || "-"}`, `My virtue: ${a.virtue || "-"}`, `My next step: ${a.next || "-"}`];
+    const gs = D().goals.filter(g => areaOf(g) === a.id); if (gs.length) out.push("Goals:\n" + gs.map(gLine).join("\n"));
+    const hs = D().habits.filter(h => !h.archived && habitArea(h) === a.id); if (hs.length) out.push("Habits:\n" + hs.map(habitLine).join("\n"));
+    const bl = bookLessons(a.id); if (bl.length) out.push("Lessons from books:\n" + bl.map(({ l, it }) => `- ${l.text} (${it.title || "book"})`).join("\n"));
+    const col = host.getData().items.filter(i => !i.deleted && i.area === a.id && ["quotes", "learned"].includes(i.section));
+    if (col.length) out.push("Quotes and lessons I linked here:\n" + col.slice(0, 15).map(i => "- " + (i.body || i.title || "").replace(/\s+/g, " ").slice(0, 200) + (i.x && i.x.author ? " — " + i.x.author : "")).join("\n"));
+    const wk = weekTally(todayKey(), a.id); if (wk.set) out.push(`This week's morning actions: ${wk.yes} kept, ${wk.partly} partly, ${wk.no} not, of ${wk.set}.`);
+    return out.join("\n");
+  }
+  function dayText(k) {
+    const rec = dayRec(k, false) || { top: [] }, out = [`My day: ${longDate(k)}`];
+    const top = rec.top.filter(x => x.text.trim()); if (top.length) out.push("Top to-dos:\n" + top.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n"));
+    const ls = lines(rec);
+    if (ls.length) out.push("Morning line and how it went:\n" + ls.map(a => { const m = rec.morning[a.id], v = rec.evening && rec.evening[a.id]; return `- ${a.name}: show ${m.virtue || "-"} by ${m.action} → ${v ? { yes: "Yes", partly: "Partly", no: "No" }[v] : "not checked"}`; }).join("\n"));
+    if (rec.eveningNote) out.push("What helped or got in the way: " + rec.eveningNote);
+    const hs = D().habits.filter(h => !h.archived && h.created <= k && scheduled(h, k));
+    if (hs.length) out.push("Habits:\n" + hs.map(h => `- [${h.log[k] ? "x" : " "}] ${h.name}`).join("\n"));
+    const P = D().compass.practice; if (P) out.push(`30-day practice: ${P.text} (day ${practiceDay(P)} of 30, ${Object.keys(P.log).length} days done)` + (P.log[k] ? " - done that day" : ""));
+    return out.join("\n\n");
+  }
+  function sectionText(sec) {
+    const its = host.getData().items.filter(i => !i.deleted && i.section === sec).sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.created - b.created);
+    return its.map(window.VaultCollection.entryText).join("\n\n-----\n\n") || "(Nothing here yet.)";
+  }
+
+  /* ---------- 📕 Lessons from books, 🎯 30-day practice ---------- */
+  function bookLessons(areaId) {
+    const out = [];
+    for (const it of host.getData().items) if (!it.deleted && it.section === "books" && it.x && it.x.compass)
+      for (const l of it.x.compass) if (l.text && l.text.trim() && l.area === areaId) out.push({ l, it });
+    return out;
+  }
+  const practiceDay = P => Math.floor((parse(todayKey()) - parse(P.start)) / 864e5) + 1;
+  const practiceText = () => { const P = D().compass.practice; return P ? `\n\n-----\n\n30-day practice: ${P.text} (day ${practiceDay(P)} of 30, ${Object.keys(P.log).length} days done)` : ""; };
+  function startPractice(text, area, from) {
+    const C = D().compass;
+    if (C.practice) { alert("You already have a 30-day practice going:\n\n" + C.practice.text + "\n\nFinish or end it first (on the Compass page)."); return false; }
+    C.practice = { id: uid(), text, area: area || null, from: from || null, start: todayKey(), log: {} };
+    changed(); render(); return true;
+  }
+  function endPractice() {
+    const C = D().compass, P = C.practice; if (!P) return;
+    C.past = C.past || []; C.past.push(Object.assign({}, P, { ended: todayKey(), kept: Object.keys(P.log).length }));
+    C.practice = null; changed(); render();
+  }
+  function practiceCard(compact) {
+    const C = D().compass, P = C.practice, t = todayKey();
+    const card = el("div", { class: "msec practice" });
+    if (!P) {
+      if (compact) return card;
+      card.append(el("h3", {}, "🎯 30-day practice"), el("p", { class: "small" }, "One thing to practice every day for 30 days. You can also start one from a lesson in a book."));
+      const inp = el("input", { type: "text", id: "practice-new", placeholder: "e.g. 10 minutes of quiet first thing in the morning" });
+      const asel = areaSelect(null, () => {});
+      const go = () => { if (inp.value.trim()) startPractice(inp.value.trim(), asel.value || null, null); };
+      inp.onkeydown = e => { if (e.key === "Enter") go(); };
+      card.append(el("div", { class: "mrow tight" }, inp, asel), el("div", { class: "mrow" }, el("button", { class: "primary", onclick: go }, "Start 30 days")));
+      if ((C.past || []).length) card.append(el("div", { class: "small" }, "Done before: " + C.past.slice(-3).map(p => `${p.text} (${p.kept}/30)`).join(" · ")));
+      return card;
+    }
+    const day = practiceDay(P), kept = Object.keys(P.log).length, doneToday = !!P.log[t], over = day > 30;
+    const tick = el("button", { class: doneToday ? "primary" : "", onclick: () => { if (P.log[t]) delete P.log[t]; else P.log[t] = true; changed(); render(); } }, doneToday ? "✓ Done today" : "Did it today?");
+    card.append(el("div", { class: "mhead", style: "margin:10px 0 4px" }, el("h3", { style: "margin:0" }, "🎯 30-day practice"), el("span", { class: "grow" }),
+      el("span", { class: "small" }, over ? "30 days are up!" : `Day ${day} of 30 · ${kept} done`)),
+      el("div", { class: "ptext" }, P.text), (P.from || P.area) && el("div", { class: "small" }, [P.from && "From: " + P.from, P.area && areaLabel(P.area)].filter(Boolean).join(" · ")));
+    if (!compact) {
+      const grid = el("div", { class: "pgrid" });
+      for (let i = 0; i < 30; i++) { const k = addDays(P.start, i); grid.append(el("span", { class: "pcell" + (P.log[k] ? " on" : "") + (k === t ? " today" : "") + (k > t ? " fut" : ""), title: shortDate(k) })); }
+      card.append(grid);
+    }
+    card.append(el("div", { class: "mrow" }, !over && tick, el("span", { class: "grow" }),
+      !compact && el("button", { class: over ? "primary" : "ghost", onclick: () => { if (over || confirm("End this practice now? It's kept in your history.")) endPractice(); } }, over ? "Finish ✓" : "End it")));
+    return card;
+  }
+
   /* ---------- Habits ---------- */
   function habitsPage() {
     const wrap = el("div", { class: "mbody planner" });
     const t = todayKey();
-    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "✅ Habits"), el("span", { class: "grow" }),
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "✅ Habits"), el("span", { class: "grow" }), fbButton("page:habits", "All my habits", habitsText),
       el("button", { class: "primary", onclick: () => { editing = { id: null, name: "", emoji: "✅", days: [0, 1, 2, 3, 4, 5, 6] }; render(); } }, "＋ New habit")));
     if (editing) wrap.append(habitForm());
     const hs = D().habits.filter(h => !h.archived);
@@ -651,6 +755,8 @@ window.VaultPlanner = (() => {
     clear() { const r = $("planner"); if (r) r.innerHTML = ""; viewDay = null; editing = null; },
     rollover: () => rollover(),
     areas: () => (host && host.getData() ? areas() : []),
+    startPractice: (t, a, f) => startPractice(t, a, f),
+    sectionFeedback: sec => { const n = host.getData().items.filter(i => !i.deleted && i.section === sec).length; window.VaultCollection.feedback({ title: `All my ${(window.VaultCollection.SECTIONS[sec] || { label: { journal: "journal entries", notes: "notes" }[sec] }).label.toLowerCase()} (${n})`, text: sectionText(sec), history: fbStore("section:" + sec), save: () => changed() }); },
     _streaks: streaks,
   };
 })();
