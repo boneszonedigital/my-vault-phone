@@ -242,3 +242,15 @@ nav button.sec2.active { background: var(--sel); font-weight: 600; color: var(--
 select.asel { max-width: 150px; }
 .daily { border-color: var(--accent); }
 .dquote { font-size: 18px; line-height: 1.5; font-style: italic; padding: 4px 0 6px; cursor: pointer; }
+
+/* morning line + evening check */
+.mline { margin: 6px 0; }
+.mline-lbl { font-size: 14px; margin-bottom: 3px; }
+.mline-in { width: 100%; }
+.evrow { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.evbtns { display: flex; gap: 4px; }
+.evbtns button.ev { padding: 6px 10px; }
+button.ev.yes.on { background: #dff3e4; border-color: #3a9a5b; }
+button.ev.partly.on { background: #fff3d6; border-color: #c99a2e; }
+button.ev.no.on { background: #f9e0e0; border-color: #c25050; }
+.cweek { margin-top: 6px; }
