@@ -13,7 +13,7 @@ const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
 if (vi) {
   const l = vi.getAllLanguagesForStringValues()[0] || { lang: 1033, codepage: 1200 };
   vi.setStringValues(l, { FileDescription: 'My Vault', ProductName: 'My Vault', CompanyName: '', LegalCopyright: '', OriginalFilename: 'My Vault.exe', InternalName: 'My Vault' });
-  vi.setFileVersion(1, 5, 0, 0); vi.setProductVersion(1, 5, 0, 0);
+  vi.setFileVersion(1, 6, 0, 0); vi.setProductVersion(1, 6, 0, 0);
   vi.outputToResourceEntries(res.entries);
 }
 res.outputResource(exe);

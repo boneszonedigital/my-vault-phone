@@ -502,9 +502,11 @@ window.VaultPlanner = (() => {
       inp.dataset.mline = a.id;
       inp.onblur = () => setTimeout(() => {   // show/hide the evening check, without losing your place
         if (k > todayKey() || !!document.querySelector("#planner .evening") === lines(dayRec(k, false)).length > 0) return;
-        const ae = document.activeElement, id = ae && ae.dataset && ae.dataset.mline;
-        if (ae && ae !== document.body && !id) return;
-        render(); if (id) { const n = document.querySelector(`[data-mline="${id}"]`); if (n) n.focus(); }
+        const ae = document.activeElement, ml = ae && ae.dataset && ae.dataset.mline, eid = ae && ae.id;
+        if (ae && ae !== document.body && !ml && !eid) return;
+        render();
+        const n = ml ? document.querySelector(`[data-mline="${ml}"]`) : eid ? document.getElementById(eid) : null;
+        if (n) n.focus();
       }, 0);
       card.append(el("div", { class: "mline" },
         el("div", { class: "mline-lbl" }, "Today in ", el("b", {}, a.icon + " " + a.name), virtue ? [" I'll show ", el("b", {}, virtue), " by"] : " I'll"),

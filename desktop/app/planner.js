@@ -82,7 +82,7 @@ window.VaultPlanner = (() => {
       }
     }
     const planned = T.days[t] ? T.days[t].top : [];   // to-dos you set ahead of time come first
-    T.days[t] = { top: [...planned, ...carried], rolled: true };
+    T.days[t] = Object.assign(T.days[t] || {}, { top: [...planned, ...carried], rolled: true });   // keeps a morning line set ahead
     changed();
   }
   const dayRec = (k, create) => { const T = D().today; if (!T.days[k] && create) T.days[k] = { top: [] }; return T.days[k]; };
@@ -128,6 +128,7 @@ window.VaultPlanner = (() => {
         el("button", { title: "Next day", onclick: () => { viewDay = addDays(k, 1); render(); } }, "›"))));
 
     const daily = collectionCard(); if (daily) wrap.append(daily);
+    const morning = morningCard(k, t); if (morning) wrap.append(morning);
 
     // Top 3
     const future = k > t;
@@ -182,6 +183,8 @@ window.VaultPlanner = (() => {
     }
     hsec.append(chips);
     wrap.append(hsec);
+
+    const evening = eveningCard(k, t); if (evening) wrap.append(evening);
 
     // Ideas
     const ideas = host.getData().items.filter(i => i.section === "notes" && (i.tags || []).some(t => t.toLowerCase() === "idea") && dayKey(i.created) === k)
@@ -410,6 +413,8 @@ window.VaultPlanner = (() => {
       vin.oninput = () => { a.virtue = vin.value; changed(); };
       card.append(el("div", { class: "cfield" }, el("div", { class: "lbl" }, "My virtue"), el("div", { class: "mrow tight" }, vsel, vin)));
       card.append(field("My next step", "next", "One thing to do next"));
+      const wk = weekTally(todayKey(), a.id);
+      if (wk.set) card.append(el("div", { class: "small cweek" }, `🌅 This week: kept ${wk.yes} of ${wk.set} morning actions` + (wk.partly ? `, ${wk.partly} partly` : "") + "."));
 
       // everything linked to this area
       const gs = D().goals.filter(g => areaOf(g) === a.id);
@@ -473,6 +478,75 @@ window.VaultPlanner = (() => {
     const extra = [by, it.area && areaLabel(it.area)].filter(Boolean).join("  ·  ");
     if (extra) card.append(el("div", { class: "small" }, extra));
     return card;
+  }
+
+  /* ---------- 🌅 Morning line and 🌙 evening check (stored on the day's record) ---------- */
+  const editRec = k => { const t = todayKey(), r = dayRec(k, true); if (k > t) r.planned = true; else if (k === t && r.rolled === undefined) r.rolled = true; return r; };
+  const lines = rec => rec && rec.morning ? areas().filter(a => rec.morning[a.id] && rec.morning[a.id].action && rec.morning[a.id].action.trim()) : [];
+  function morningCard(k, t) {
+    const rec = dayRec(k, false);
+    const card = el("div", { class: "msec morning" });
+    card.append(el("div", { class: "mhead", style: "margin:10px 0 4px" },
+      el("h3", { style: "margin:0" }, k > t ? "🌅 Tomorrow I'll…" : "🌅 Morning line"), el("span", { class: "grow" }),
+      el("span", { class: "linky small", onclick: () => show("compass") }, "My compass →")));
+    card.append(el("p", { class: "small", style: "margin:0 0 6px" }, "One small action per area. Leave any blank."));
+    for (const a of areas()) {
+      const m = rec && rec.morning && rec.morning[a.id] || {};
+      const virtue = m.virtue || a.virtue || "";
+      const inp = el("input", { type: "text", class: "mline-in", value: m.action || "", placeholder: "what you'll do" });
+      inp.oninput = () => {
+        const r = editRec(k); r.morning = r.morning || {};
+        r.morning[a.id] = { virtue: a.virtue || virtue, action: inp.value };
+        changed();
+      };
+      inp.dataset.mline = a.id;
+      inp.onblur = () => setTimeout(() => {   // show/hide the evening check, without losing your place
+        if (k > todayKey() || !!document.querySelector("#planner .evening") === lines(dayRec(k, false)).length > 0) return;
+        const ae = document.activeElement, ml = ae && ae.dataset && ae.dataset.mline, eid = ae && ae.id;
+        if (ae && ae !== document.body && !ml && !eid) return;
+        render();
+        const n = ml ? document.querySelector(`[data-mline="${ml}"]`) : eid ? document.getElementById(eid) : null;
+        if (n) n.focus();
+      }, 0);
+      card.append(el("div", { class: "mline" },
+        el("div", { class: "mline-lbl" }, "Today in ", el("b", {}, a.icon + " " + a.name), virtue ? [" I'll show ", el("b", {}, virtue), " by"] : " I'll"),
+        inp));
+    }
+    if (!areas().some(a => a.virtue)) card.append(el("p", { class: "small" }, "Tip: pick a virtue for each area in ", el("span", { class: "linky", onclick: () => show("compass") }, "My compass"), " and it shows up here."));
+    return card;
+  }
+  function eveningCard(k, t) {
+    if (k > t) return null;
+    const rec = dayRec(k, false), ls = lines(rec);
+    if (!ls.length) return null;
+    const card = el("div", { class: "msec evening" }, el("h3", {}, "🌙 Evening check"), el("p", { class: "small", style: "margin:0 0 6px" }, "Did you do what you set this morning?"));
+    rec.evening = rec.evening || {};
+    for (const a of ls) {
+      const m = rec.morning[a.id], v = rec.evening[a.id];
+      const btn = (val, label) => el("button", { class: "ev " + val + (v === val ? " on" : ""), onclick: () => { rec.evening[a.id] = v === val ? undefined : val; changed(); render(); } }, label);
+      card.append(el("div", { class: "evrow" },
+        el("div", { class: "grow" }, el("span", { class: "small" }, a.icon + " " + a.name + (m.virtue ? " · " + m.virtue : "")), el("div", {}, m.action)),
+        el("div", { class: "evbtns" }, btn("yes", "Yes"), btn("partly", "Partly"), btn("no", "No"))));
+    }
+    const note = el("textarea", { class: "xmulti", placeholder: "What helped, or got in the way?" });
+    note.value = rec.eveningNote || "";
+    note.oninput = () => { rec.eveningNote = note.value; changed(); };
+    card.append(el("div", { class: "lbl" }, "What helped, or got in the way?"), note);
+    const wk = weekTally(k);
+    if (wk.set) card.append(el("div", { class: "small", style: "margin-top:6px" }, `This week: ${wk.yes} kept, ${wk.partly} partly, ${wk.no} not, out of ${wk.set} set.`));
+    return card;
+  }
+  // Monday–Sunday tally of morning actions, for one area or all.
+  function weekTally(k, areaId) {
+    const T = D().today, mon = mondayOf(k || todayKey()), r = { set: 0, yes: 0, partly: 0, no: 0 };
+    for (let i = 0; i < 7; i++) {
+      const rec = T.days[addDays(mon, i)];
+      for (const a of lines(rec)) {
+        if (areaId && a.id !== areaId) continue;
+        r.set++; const v = rec.evening && rec.evening[a.id]; if (v) r[v]++;
+      }
+    }
+    return r;
   }
 
   /* ---------- Habits ---------- */
