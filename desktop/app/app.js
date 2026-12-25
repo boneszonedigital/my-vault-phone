@@ -232,16 +232,20 @@ function setSection(sec) {
   section = sec; currentId = null; $("search").value = "";
   document.querySelectorAll("nav button.sec").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
   document.body.classList.toggle("money-mode", sec === "money");
-  document.body.classList.toggle("planner-mode", sec === "today" || sec === "habits" || sec === "goals");
+  document.body.classList.toggle("planner-mode", PANES.includes(sec));
+  $("bulk-btn").classList.toggle("hidden", sec !== "quotes");
   if (sec === "money") { window.VaultPlanner.clear(); window.VaultMoney.show(); renderCounts(); return; }
   window.VaultMoney.clear();
-  if (sec === "today" || sec === "habits" || sec === "goals") { window.VaultPlanner.show(sec); renderCounts(); return; }
+  if (PANES.includes(sec)) { window.VaultPlanner.show(sec); renderCounts(); return; }
   window.VaultPlanner.clear();
   renderList(); renderEditor();
 }
-const isPane = () => section === "money" || section === "today" || section === "habits" || section === "goals";
+const PANES = ["today", "habits", "goals", "compass"];
+const isPane = () => section === "money" || PANES.includes(section);
 window.VaultPlanner.init({
   unlock: what => askUnlock(what),
+  toast: m => toast(m),
+  addNote: note => { S.data.items.push(note); persistSoon(); renderCounts(); },
   getData: () => S && S.data,
   changed: () => { persistSoon(); renderCounts(); },
   select: sec => setSection(sec),
@@ -261,13 +265,13 @@ const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getT
 const itemsIn = sec => S.data.items.filter(i => i.section === sec);
 function matches(it, q) {
   if (!q) return true;
-  const hay = [it.title, it.body, it.category, (it.tags || []).join(" "),
+  const hay = [it.title, it.body, it.category, window.VaultCollection.text(it), (it.tags || []).join(" "),
     ...(it.fields || []).flatMap(f => [f.k, f.v])].join(" ").toLowerCase();
   const tags = (it.tags || []).map(t => t.toLowerCase());
   return q.toLowerCase().split(/\s+/).every(w => w.startsWith("#") && w.length > 1 ? tags.includes(w.slice(1)) : hay.includes(w));
 }
 function renderCounts() {
-  for (const s of ["journal","info","notes"]) $("c-" + s).textContent = itemsIn(s).length || "";
+  for (const s of ["journal","info","notes","quotes","learned","recordings"]) $("c-" + s).textContent = itemsIn(s).length || "";
   // Today: to-dos left; Habits: habits still to do today
   const t = today(), d = S.data, rec = d.today && d.today.days[t];
   const left = rec ? rec.top.filter(x => !x.done && !x.movedTo && x.text.trim()).length : 0;
@@ -342,7 +346,7 @@ function renderList() {
     const el = document.createElement("div");
     el.className = "item" + (it.id === currentId ? " active" : "");
     const t = document.createElement("div"); t.className = "t";
-    t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
+    t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (window.VaultCollection.is(it.section) ? window.VaultCollection.title(it) : (it.title || "Untitled"));
     const m = document.createElement("div"); m.className = "m";
     const pc = (it.photos || []).length ? `📷${it.photos.length} ` : "";
     if (section === "journal") {
@@ -351,6 +355,7 @@ function renderList() {
       m.textContent = pc + [when, it.body ? it.body.slice(0, 80) : ""].filter(Boolean).join(" — ");
     }
     else if (section === "info") m.textContent = pc + (it.category || "Uncategorized") + ((it.fields || []).length ? ` · ${it.fields.length} detail${it.fields.length === 1 ? "" : "s"}` : "");
+    else if (window.VaultCollection.is(section)) m.textContent = pc + window.VaultCollection.meta(it);
     else m.textContent = pc + new Date(it.updated).toLocaleString() + (it.body ? " — " + it.body.slice(0, 60) : "");
     el.append(t, m);
     if ((it.tags || []).length) el.append(tagChips(it.tags));
@@ -365,9 +370,10 @@ function newEntry() {
   const it = { id: crypto.randomUUID(), section, title: "", body: "", tags: [], photos: [], created: now, updated: now };
   if (section === "journal") { it.date = today(); it.title = autoTitle(it); it.mood = ""; }
   if (section === "info") { it.category = ""; it.fields = [{ k: "", v: "", secret: false }]; }
+  window.VaultCollection.setup(it);
   S.data.items.push(it);
   currentId = it.id; persistSoon(); renderList(); renderEditor();
-  (section === "journal" ? $("f-body") : $("f-title")).focus();
+  (section === "journal" || (window.VaultCollection.SECTIONS[section] || {}).hideTitle ? $("f-body") : $("f-title")).focus();
 }
 $("new-btn").onclick = newEntry;
 
@@ -392,6 +398,7 @@ function renderEditor() {
   $("cat-wrap").classList.toggle("hidden", it.section !== "info");
   $("fields-wrap").classList.toggle("hidden", it.section !== "info");
   $("body-lbl").textContent = it.section === "info" ? "Notes" : it.section === "journal" ? "Dear diary…" : "Note";
+  window.VaultCollection.decorate(it);
   $("f-body").style.minHeight = it.section === "info" ? "140px" : "360px";
   if (it.section === "journal") { $("f-date").value = it.date || ""; renderMoods(it); }
   if (it.section === "info") {
@@ -435,7 +442,14 @@ function renderFields(it) {
 }
 $("add-field").onclick = () => { const it = cur(); it.fields = it.fields || []; it.fields.push({ k: "", v: "", secret: false }); touch(); renderFields(it); $("fields").lastChild.querySelector(".k").focus(); };
 $("f-title").oninput = e => { cur().title = e.target.value; touch(); };
-$("f-body").oninput = e => { cur().body = e.target.value; touch(); };
+$("f-body").oninput = e => { cur().body = e.target.value; window.VaultCollection.onBody(cur()); touch(); };
+$("bulk-btn").onclick = () => window.VaultCollection.bulkDialog();
+window.VaultCollection.init({
+  add: it => { S.data.items.push(it); persistSoon(); renderCounts(); renderList(); },
+  areas: () => S ? window.VaultPlanner.areas() : [],
+  touch: () => touch(),
+  toast: m => toast(m),
+});
 $("f-tags").oninput = e => {
   const seen = new Set();
   cur().tags = e.target.value.split(",").map(s => s.trim().replace(/^#+/, "")).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));

@@ -1,7 +1,7 @@
 {
   "name": "my-vault",
   "productName": "My Vault",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Private, encrypted diary and personal info vault",
   "main": "main.js",
   "author": "Me",
