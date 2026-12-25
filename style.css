@@ -107,7 +107,7 @@ dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top
 /* ===== Phone layout ===== */
 @media (max-width: 760px) {
   #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
-  nav { grid-row: 2; flex-direction: row; border-right: none; border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  nav { z-index: 30; grid-row: 2; flex-direction: row; border-right: none; border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
     overflow: visible; background: var(--panel); gap: 0; position: relative; }
   nav .brand, nav .spacer { display: none; }
   nav button.sec { flex: 1; flex-direction: column; gap: 0; font-size: 12px; padding: 6px 2px; align-items: center; border-radius: 10px; }
@@ -219,3 +219,26 @@ input.tick { width: 20px; height: 20px; accent-color: var(--accent); flex: none;
 .lockbanner { background: var(--sel); border: 1px solid var(--accent); color: var(--ink); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
 #lockitem-btn.on { background: var(--sel); border-color: var(--accent); }
 .lockbtn { opacity: .45; } .lockbtn.on { opacity: 1; }
+
+/* collection + compass */
+#xfields { display: flex; flex-direction: column; gap: 8px; }
+#xfields:empty { display: none; }
+.xrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.xrow select { width: auto; max-width: 100%; }
+.xfav { white-space: nowrap; } .xfav.on { background: var(--sel); border-color: var(--accent); }
+textarea.xmulti { min-height: 70px; resize: vertical; }
+.xcopy { display: flex; gap: 6px; } .xcopy input { flex: 1; min-width: 0; } .xcopy button { white-space: nowrap; }
+.bulk-btn { margin: 0 12px 8px; text-align: left; }
+.bulk-text { min-height: 200px; width: 100%; }
+.moresecs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+nav .tools .moresecs button, nav .moresecs button { text-align: left; }
+nav button.sec2.active { background: var(--sel); font-weight: 600; color: var(--ink); }
+.compass .chead { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.compass .cicon { font-size: 22px; }
+.compass input.cname { font-size: 18px; font-weight: 700; border: none; background: transparent; padding: 2px 0; width: auto; flex: 0 1 220px; }
+.compass .cfield { margin-top: 6px; }
+.compass .clinks { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 4px; }
+.mrow.tight { margin-top: 0; gap: 6px; } .mrow.tight > * { flex: 1 1 160px; }
+select.asel { max-width: 150px; }
+.daily { border-color: var(--accent); }
+.dquote { font-size: 18px; line-height: 1.5; font-style: italic; padding: 4px 0 6px; cursor: pointer; }

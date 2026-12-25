@@ -39,7 +39,33 @@ window.VaultPlanner = (() => {
     if (!d.today) d.today = { days: {} };
     if (!d.habits) d.habits = [];
     if (!d.goals) d.goals = [];
+    if (!d.compass) d.compass = { areas: [
+      { id: "energy", name: "Energy", icon: "⚡", covers: "Body, sleep, food, movement, state of mind", best: "", virtue: "", next: "" },
+      { id: "work", name: "Work", icon: "💼", covers: "Business and job", best: "", virtue: "", next: "" },
+      { id: "love", name: "Love", icon: "❤️", covers: "Family, friends, how I treat myself", best: "", virtue: "", next: "" },
+      { id: "freedom", name: "Freedom", icon: "🕊️", covers: "My own place, money, independence", best: "", virtue: "", next: "" },
+    ] };
     return d;
+  }
+  const areas = () => D().compass.areas;
+  const areaById = id => areas().find(a => a.id === id);
+  const areaLabel = id => { const a = areaById(id); return a ? a.icon + " " + a.name : ""; };
+  // A goal's area: its own, or the one of the bigger goal it supports.
+  function areaOf(g, depth = 0) {
+    if (!g || depth > 8) return null;
+    if (g.area) return g.area;
+    return g.parent ? areaOf(D().goals.find(x => x.id === g.parent), depth + 1) : null;
+  }
+  const habitArea = h => h.area || (h.goal ? areaOf(D().goals.find(g => g.id === h.goal)) : null);
+  const VIRTUES = ["Discipline", "Courage", "Focus", "Patience", "Gratitude", "Connection", "Honesty", "Integrity", "Humility",
+    "Kindness", "Compassion", "Resilience", "Consistency", "Generosity", "Self-control", "Wisdom", "Curiosity", "Faith",
+    "Responsibility", "Loyalty", "Respect", "Perseverance", "Calm", "Love", "Hope", "Optimism", "Justice", "Temperance", "Presence", "Service"];
+  function areaSelect(value, onchange, opts = {}) {
+    const sel = el("select", { class: "psel asel", title: "Compass area", disabled: !!opts.disabled },
+      el("option", { value: "" }, opts.inherited ? "⤴ " + areaLabel(opts.inherited) : "🧭 Area…"),
+      ...areas().map(a => { const o = el("option", { value: a.id }, a.icon + " " + a.name); if (a.id === value) o.selected = true; return o; }));
+    sel.onchange = () => onchange(sel.value || null);
+    return sel;
   }
   const changed = () => host.changed();
 
@@ -100,6 +126,8 @@ window.VaultPlanner = (() => {
         el("button", { title: "Previous day", onclick: () => { viewDay = addDays(k, -1); render(); } }, "‹"),
         !isToday && el("button", { onclick: () => { viewDay = null; render(); } }, "Back to today"),
         el("button", { title: "Next day", onclick: () => { viewDay = addDays(k, 1); render(); } }, "›"))));
+
+    const daily = collectionCard(); if (daily) wrap.append(daily);
 
     // Top 3
     const future = k > t;
@@ -176,6 +204,24 @@ window.VaultPlanner = (() => {
     if (!isToday && !ideas.length) isec.append(el("p", { class: "small" }, "No ideas saved this day."));
     wrap.append(isec);
 
+    // Things I've learned: quick box
+    if (isToday) {
+      const lsec = el("div", { class: "msec" }, el("div", { class: "mhead", style: "margin:10px 0 4px" },
+        el("h3", { style: "margin:0" }, "📚 Learned something?"), el("span", { class: "grow" }),
+        el("span", { class: "linky small", onclick: () => show("learned") }, "All lessons →")));
+      const lin = el("input", { type: "text", id: "learned-new", placeholder: "Type what you learned and press Enter." });
+      lin.onkeydown = e => {
+        if (e.key !== "Enter" || !lin.value.trim()) return;
+        e.preventDefault();
+        const v = lin.value.trim(), now = Date.now(); lin.value = "";
+        host.addNote({ id: uid(), section: "learned", title: v.length > 70 ? v.slice(0, 69) + "…" : v, body: v, x: {}, fav: false, tags: [], photos: [], created: now, updated: now });
+        host.toast("📚 Saved to Things I've learned.");
+        render(); const n = $("learned-new"); if (n) n.focus();
+      };
+      lsec.append(lin);
+      wrap.append(lsec);
+    }
+
     // Journal for this day
     const js = host.getData().items.filter(i => i.section === "journal" && i.date === k).sort((a, b) => a.created - b.created);
     const jsec = el("div", { class: "msec" }, el("div", { class: "mhead", style: "margin:10px 0 4px" },
@@ -237,6 +283,7 @@ window.VaultPlanner = (() => {
     const row = el("div", { class: "lrow todo-row goal-row" }, box);
     if (opts.compact) {
       row.append(el("span", { class: "grow" + (g.done ? " done-text" : "") }, g.text));
+      if (areaOf(g)) row.append(el("span", { class: "badge" }, areaLabel(areaOf(g))));
       if (g.parent && goalName(g.parent)) row.append(el("span", { class: "badge", title: "Supports this bigger goal" }, "↑ " + goalName(g.parent)));
       return row;
     }
@@ -259,6 +306,8 @@ window.VaultPlanner = (() => {
       sel.onchange = () => { g.parent = sel.value || null; changed(); };
       row.append(sel);
     } else if (g.parent && goalName(g.parent)) row.append(el("span", { class: "badge" }, "↑ " + goalName(g.parent)));
+    const inherited = !g.area && g.parent ? areaOf(D().goals.find(x => x.id === g.parent)) : null;
+    row.append(areaSelect(g.area, v => { g.area = v; changed(); render(); }, { disabled: !!g.locked, inherited }));
     row.append(lockBtn);
     if (!g.locked) row.append(el("button", { class: "ghost xbtn", title: "Delete goal", onclick: () => {
       if (!confirm("Delete this goal?")) return;
@@ -323,6 +372,109 @@ window.VaultPlanner = (() => {
     return wrap;
   }
 
+  /* ---------- 🧭 My compass ---------- */
+  function compassPage() {
+    const wrap = el("div", { class: "mbody planner" });
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🧭 My compass"), el("span", { class: "grow" })),
+      el("p", { class: "small" }, "Who you want to be in each part of life. Goals, habits, quotes and lessons link here, so you can see everything for one area in one place."));
+    const items = host.getData().items;
+    const LV = { "10y": "10 yr", "5y": "5 yr", "1y": "1 yr", q: "Qtr", m: "Month", w: "Week" };
+    for (const a of areas()) {
+      const L = !!a.locked;
+      const card = el("div", { class: "msec compass" });
+      const name = el("input", { type: "text", class: "cname", value: a.name, readonly: L, title: "Rename this area" });
+      name.oninput = () => { a.name = name.value || a.name; changed(); };
+      const lockBtn = el("button", { class: "ghost lockbtn" + (L ? " on" : ""), title: L ? "Locked. Tap to unlock (needs your password)" : "Lock this area so it can't be changed", onclick: async () => {
+        if (L) { if (!(await host.unlock("this compass area"))) return; a.locked = false; } else a.locked = true;
+        changed(); render();
+      } }, L ? "🔒" : "🔓");
+      card.append(el("div", { class: "chead" }, el("span", { class: "cicon" }, a.icon), name, el("span", { class: "grow" }), lockBtn),
+        el("div", { class: "small" }, a.covers || ""));
+      const field = (label, key, ph) => {
+        const i = el("input", { type: "text", value: a[key] || "", placeholder: ph, readonly: L });
+        i.oninput = () => { a[key] = i.value; changed(); };
+        return el("div", { class: "cfield" }, el("div", { class: "lbl" }, label), i);
+      };
+      card.append(field("Who I am at my best", "best", "e.g. Strong, rested and clear-headed"));
+      // virtue: preset list or your own
+      const custom = a.virtue && !VIRTUES.includes(a.virtue);
+      const vsel = el("select", { disabled: L }, el("option", { value: "" }, "Pick a virtue…"),
+        ...VIRTUES.map(v => { const o = el("option", { value: v }, v); if (v === a.virtue) o.selected = true; return o; }),
+        (() => { const o = el("option", { value: "__other" }, "✏️ My own…"); if (custom) o.selected = true; return o; })());
+      const vin = el("input", { type: "text", class: custom ? "" : "hidden", value: custom ? a.virtue : "", placeholder: "Type your virtue", readonly: L });
+      vsel.onchange = () => {
+        if (vsel.value === "__other") { vin.classList.remove("hidden"); vin.focus(); a.virtue = vin.value; }
+        else { vin.classList.add("hidden"); a.virtue = vsel.value; }
+        changed();
+      };
+      vin.oninput = () => { a.virtue = vin.value; changed(); };
+      card.append(el("div", { class: "cfield" }, el("div", { class: "lbl" }, "My virtue"), el("div", { class: "mrow tight" }, vsel, vin)));
+      card.append(field("My next step", "next", "One thing to do next"));
+
+      // everything linked to this area
+      const gs = D().goals.filter(g => areaOf(g) === a.id);
+      const hs = D().habits.filter(h => !h.archived && habitArea(h) === a.id);
+      const col = items.filter(i => !i.deleted && i.area === a.id && ["quotes", "learned", "recordings", "notes", "journal"].includes(i.section));
+      const linked = el("div", { class: "clinks" });
+      if (gs.length) {
+        linked.append(el("div", { class: "lbl" }, `🎯 Goals (${gs.filter(g => g.done).length}/${gs.length} done)`));
+        for (const lv of ["10y", "5y", "1y", "q", "m", "w"]) for (const g of gs.filter(x => x.level === lv))
+          linked.append(el("div", { class: "lrow idea-row", onclick: () => { gLevel = g.level; gPeriod = g.level === "10y" || g.level === "5y" ? null : g.period; show("goals"); } },
+            el("span", { class: "badge" }, LV[lv]), el("span", { class: "grow" + (g.done ? " done-text" : "") }, g.text)));
+      }
+      if (hs.length) {
+        linked.append(el("div", { class: "lbl" }, "✅ Habits"));
+        for (const h of hs) linked.append(el("div", { class: "lrow idea-row", onclick: () => show("habits") },
+          el("span", { class: "grow" }, (h.emoji ? h.emoji + " " : "") + h.name), el("span", { class: "small" }, "🔥 " + streaks(h).cur)));
+      }
+      if (col.length) {
+        linked.append(el("div", { class: "lbl" }, "💬 Collection & notes"));
+        for (const it of col.sort((x, y) => y.updated - x.updated).slice(0, 6)) {
+          const ic = { quotes: "💬", learned: "📚", recordings: "🎧", notes: "📝", journal: "📖" }[it.section];
+          linked.append(el("div", { class: "lrow idea-row", onclick: () => host.openItem(it.id) }, el("span", {}, ic),
+            el("span", { class: "grow" }, window.VaultCollection ? window.VaultCollection.title(it) : (it.title || ""))));
+        }
+        if (col.length > 6) linked.append(el("div", { class: "small" }, `…and ${col.length - 6} more. Search for “${a.name}” to see them all.`));
+      }
+      if (!gs.length && !hs.length && !col.length) linked.append(el("p", { class: "small" }, "Nothing linked yet. Pick this area on a goal, a habit, or a quote, and it shows up here."));
+      card.append(linked);
+      wrap.append(card);
+    }
+    return wrap;
+  }
+
+  /* ---------- From my collection: one item a day, cycling through everything before repeating ---------- */
+  function collectionPick(advance) {
+    const T = D().today, t = todayKey();
+    const pool = host.getData().items.filter(i => !i.deleted && ["quotes", "learned", "recordings"].includes(i.section) && (i.body || i.title));
+    if (!pool.length) return null;
+    const ids = new Set(pool.map(i => i.id));
+    const C = T.col || (T.col = { order: [], pos: 0, day: "", id: "" });
+    C.order = C.order.filter(id => ids.has(id));
+    const fresh = pool.map(i => i.id).filter(id => !C.order.includes(id));
+    if (fresh.length) C.order.push(...fresh.sort(() => Math.random() - .5));   // new items join the queue
+    if (C.day !== t || advance || !ids.has(C.id)) {
+      if (C.pos >= C.order.length) { C.order.sort(() => Math.random() - .5); C.pos = 0; }   // seen them all: reshuffle
+      C.id = C.order[C.pos++]; C.day = t; changed();
+    }
+    return pool.find(i => i.id === C.id);
+  }
+  function collectionCard() {
+    const it = collectionPick(false); if (!it) return null;
+    const card = el("div", { class: "msec daily" });
+    const head = { quotes: "💬 Today's quote", learned: "📚 Something you learned", recordings: "🎧 From your recordings" }[it.section];
+    const x = it.x || {};
+    card.append(el("div", { class: "mhead", style: "margin:10px 0 4px" }, el("h3", { style: "margin:0" }, head), el("span", { class: "grow" }),
+      el("span", { class: "linky small", onclick: () => { collectionPick(true); render(); } }, "Show another ↻")));
+    const bodyText = it.section === "recordings" ? (it.title || "") : (it.body || it.title || "");
+    card.append(el("div", { class: "dquote", onclick: () => host.openItem(it.id) }, it.section === "quotes" ? "“" + bodyText + "”" : bodyText));
+    const by = it.section === "quotes" ? [x.author && "— " + x.author, x.source].filter(Boolean).join(", ")
+      : it.section === "recordings" ? [x.speaker, x.kind].filter(Boolean).join(" · ") : x.where || "";
+    const extra = [by, it.area && areaLabel(it.area)].filter(Boolean).join("  ·  ");
+    if (extra) card.append(el("div", { class: "small" }, extra));
+    return card;
+  }
+
   /* ---------- Habits ---------- */
   function habitsPage() {
     const wrap = el("div", { class: "mbody planner" });
@@ -353,14 +505,14 @@ window.VaultPlanner = (() => {
         el("div", { class: "habit-top" },
           el("button", { class: "hchip big" + (h.log[t] ? " on" : ""), disabled: !scheduled(h, t), title: scheduled(h, t) ? "Mark today" : "Not scheduled today", onclick: () => toggleHabit(h, t) },
             el("span", { class: "hcheck" }, h.log[t] ? "✓" : ""), scheduled(h, t) ? (h.log[t] ? "Done today" : "Mark today") : "Rest day"),
-          el("div", { class: "grow" }, el("div", { class: "hname" }, (h.emoji ? h.emoji + " " : "") + h.name), el("div", { class: "small" }, schedText(h))),
+          el("div", { class: "grow" }, el("div", { class: "hname" }, (h.emoji ? h.emoji + " " : "") + h.name), el("div", { class: "small" }, [schedText(h), habitArea(h) && areaLabel(habitArea(h)), h.goal && goalName(h.goal) && "↑ " + goalName(h.goal)].filter(Boolean).join(" · "))),
           el("div", { class: "hstat" }, el("div", { class: "tv" }, "🔥 " + s.cur), el("div", { class: "small" }, "streak")),
           el("div", { class: "hstat" }, el("div", { class: "tv" }, String(s.best)), el("div", { class: "small" }, "best")),
           el("button", { class: "ghost lockbtn" + (h.locked ? " on" : ""), title: h.locked ? "Locked. Tap to unlock (needs your password)" : "Lock this habit so it can't be changed or deleted", onclick: async () => {
             if (h.locked) { if (!(await host.unlock("this habit"))) return; h.locked = false; } else h.locked = true;
             changed(); render();
           } }, h.locked ? "🔒" : "🔓"),
-          !h.locked && el("button", { class: "ghost", onclick: () => { editing = { id: h.id, name: h.name, emoji: h.emoji, days: (h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6]).slice() }; render(); } }, "Edit")),
+          !h.locked && el("button", { class: "ghost", onclick: () => { editing = { id: h.id, name: h.name, emoji: h.emoji, area: h.area || null, goal: h.goal || null, days: (h.days && h.days.length ? h.days : [0, 1, 2, 3, 4, 5, 6]).slice() }; render(); } }, "Edit")),
         el("div", { class: "hgridwrap" }, el("div", { class: "hdow" }, ...DOW.map(d => el("span", {}, d[0]))), grid),
         el("div", { class: "small" }, "Last 5 weeks. Click a square to fix a past day.")));
     }
@@ -376,13 +528,19 @@ window.VaultPlanner = (() => {
       c.onchange = () => { f.days = c.checked ? [...f.days, i].sort() : f.days.filter(x => x !== i); };
       return el("label", { class: "chk" }, c, d);
     }));
+    const asel = areaSelect(f.area, v => { f.area = v; });
+    const goalChoices = D().goals.filter(g => !g.done || g.id === f.goal);
+    const lvlName = { "10y": "10 yr", "5y": "5 yr", "1y": "1 yr", q: "Qtr", m: "Month", w: "Week" };
+    const gsel = el("select", { class: "psel" }, el("option", { value: "" }, "🎯 Supports a goal… (optional)"),
+      ...goalChoices.map(g => { const o = el("option", { value: g.id }, `[${lvlName[g.level]}] ${g.text}`); if (g.id === f.goal) o.selected = true; return o; }));
+    gsel.onchange = () => { f.goal = gsel.value || null; };
     const save = () => {
       if (!f.name.trim()) { name.focus(); return; }
       if (!f.days.length) { alert("Pick at least one day."); return; }
       const hs = D().habits;
       const days = f.days.length === 7 ? [] : f.days;
-      if (f.id) Object.assign(hs.find(h => h.id === f.id), { name: f.name.trim(), emoji: f.emoji, days });
-      else hs.push({ id: uid(), name: f.name.trim(), emoji: f.emoji, days, created: todayKey(), log: {} });
+      if (f.id) Object.assign(hs.find(h => h.id === f.id), { name: f.name.trim(), emoji: f.emoji, days, area: f.area || null, goal: f.goal || null });
+      else hs.push({ id: uid(), name: f.name.trim(), emoji: f.emoji, days, area: f.area || null, goal: f.goal || null, created: todayKey(), log: {} });
       editing = null; changed(); render();
     };
     name.onkeydown = e => { if (e.key === "Enter") save(); };
@@ -390,6 +548,7 @@ window.VaultPlanner = (() => {
       el("h3", {}, f.id ? "Edit habit" : "New habit"), name,
       el("div", { class: "lbl" }, "Icon"), emo,
       el("div", { class: "lbl" }, "Which days?"), days,
+      el("div", { class: "lbl" }, "Part of my compass"), el("div", { class: "mrow tight" }, asel, gsel),
       el("div", { class: "mrow" },
         el("button", { class: "primary", onclick: save }, f.id ? "Save" : "Add habit"),
         el("button", { onclick: () => { editing = null; render(); } }, "Cancel"),
@@ -408,7 +567,7 @@ window.VaultPlanner = (() => {
     if (page === "today") rollover();   // also catches the app being left open past midnight
     const sc = root.querySelector(".mbody"), top = sc ? sc.scrollTop : 0;
     root.innerHTML = "";
-    const body = page === "today" ? todayPage() : page === "goals" ? goalsPage() : habitsPage();
+    const body = page === "today" ? todayPage() : page === "goals" ? goalsPage() : page === "compass" ? compassPage() : habitsPage();
     root.append(body); body.scrollTop = top;
   }
   const show = p => host.select(p);   // switch via the nav so the sidebar highlight follows
@@ -417,6 +576,7 @@ window.VaultPlanner = (() => {
     show(p) { if (p !== page) { viewDay = null; editing = null; if (p === "goals" && page !== "today") gPeriod = null; } page = p; rollover(); render(); },
     clear() { const r = $("planner"); if (r) r.innerHTML = ""; viewDay = null; editing = null; },
     rollover: () => rollover(),
+    areas: () => (host && host.getData() ? areas() : []),
     _streaks: streaks,
   };
 })();

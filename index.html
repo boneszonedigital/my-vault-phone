@@ -80,6 +80,12 @@
     <button class="sec more-btn" id="more-btn"><span class="ic">⋯</span><span class="lb">More</span></button>
     <div class="spacer"></div>
     <div class="tools" id="tools">
+      <div class="moresecs">
+        <button class="sec2" data-sec="compass">🧭 Compass</button>
+        <button class="sec2" data-sec="quotes">💬 Quotes</button>
+        <button class="sec2" data-sec="learned">📚 Learned</button>
+        <button class="sec2" data-sec="recordings">🎧 Recordings</button>
+      </div>
       <button id="sync-btn">🔄 Sync now</button>
       <button id="import-btn">📥 Import entries from a backup</button>
       <button id="backup-btn">💾 Download a backup</button>
@@ -96,6 +102,7 @@
       <button class="primary" id="new-btn" title="New entry">＋ New</button>
     </div>
     <button id="sync-pill" class="sync-pill" title="Sync now">☁ …</button>
+    <button id="bulk-btn" class="bulk-btn hidden">📋 Add many quotes (paste or file)</button>
     <div id="list"></div>
   </div>
 
@@ -121,6 +128,7 @@
           </div>
           <div><label class="lbl">Tags</label><input id="f-tags" placeholder="comma, separated"></div>
         </div>
+        <div id="xfields"></div>
         <div id="mood-wrap"><label class="lbl">Mood</label><div class="moods" id="moods"></div></div>
         <div id="fields-wrap">
           <label class="lbl">Details</label>
@@ -171,6 +179,7 @@
 <div id="toast" class="hidden"></div>
 <script src="config.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
+<script src="collection.js"></script>
 <script src="planner.js"></script>
 <script src="app.js"></script>
 </body>

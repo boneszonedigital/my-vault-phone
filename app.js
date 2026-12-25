@@ -489,6 +489,7 @@ function plannerRec() {
 }
 window.VaultPlanner.init({
   unlock: what => askUnlock(what),
+  toast: m => toast(m),
   getData: () => K ? plannerRec() : null,
   changed: () => { const p = plannerRec(); p.updated = Date.now(); saveSoon(p); renderCounts(); },
   select: sec => setSection(sec),
@@ -499,6 +500,7 @@ window.VaultPlanner.init({
 });
 function renderCounts() {
   for (const s of ["journal", "notes"]) $("c-" + s).textContent = itemsIn(s).length || "";
+  for (const b of document.querySelectorAll("nav button.sec2[data-sec]")) { const n = itemsIn(b.dataset.sec).length; b.dataset.n = n || ""; }
   const p = plannerRec(), t = today(), rec = p.today.days[t];
   $("c-today").textContent = (rec ? rec.top.filter(x => !x.done && !x.movedTo && x.text.trim()).length : 0) || "";
   const dow = new Date(t + "T00:00:00").getDay();
@@ -528,12 +530,16 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => { if (K) flushSaves(); });
 
 /* ---------------- Lists ---------------- */
-document.querySelectorAll("nav button.sec[data-sec]").forEach(b => b.onclick = () => { closeMore(); setSection(b.dataset.sec); });
+document.querySelectorAll("nav button.sec[data-sec], nav button.sec2[data-sec]").forEach(b => b.onclick = () => { closeMore(); setSection(b.dataset.sec); });
+const PANES = ["today", "habits", "goals", "compass"];
 function setSection(sec) {
   section = sec; currentId = null; $("search").value = "";
   document.body.classList.remove("m-edit");
-  document.querySelectorAll("nav button.sec[data-sec]").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
-  const pane = sec === "today" || sec === "habits" || sec === "goals";
+  document.querySelectorAll("nav button.sec[data-sec], nav button.sec2[data-sec]").forEach(b => b.classList.toggle("active", b.dataset.sec === sec));
+  $("more-btn").classList.toggle("active", ["compass", "quotes", "learned", "recordings"].includes(sec));
+  $("bulk-btn").classList.toggle("hidden", sec !== "quotes");
+  $("search").placeholder = window.VaultCollection.is(sec) ? "Search " + window.VaultCollection.SECTIONS[sec].label.toLowerCase() + "…" : "Search…";
+  const pane = PANES.includes(sec);
   document.body.classList.toggle("planner-mode", pane);
   if (pane) { renderCounts(); window.VaultPlanner.show(sec); return; }
   window.VaultPlanner.clear();
@@ -545,7 +551,7 @@ const live = () => [...items.values()].filter(i => !i.deleted);
 const itemsIn = sec => live().filter(i => i.section === sec);
 function matches(it, q) {
   if (!q) return true;
-  const hay = [it.title, it.body, it.category, (it.tags || []).join(" "), ...(it.fields || []).flatMap(f => [f.k, f.v])].join(" ").toLowerCase();
+  const hay = [it.title, it.body, it.category, window.VaultCollection.text(it), (it.tags || []).join(" "), ...(it.fields || []).flatMap(f => [f.k, f.v])].join(" ").toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 }
 function renderList() {
@@ -561,12 +567,13 @@ function renderList() {
   for (const it of list) {
     const el = document.createElement("div");
     el.className = "item" + (it.id === currentId ? " active" : "");
-    const t = document.createElement("div"); t.className = "t"; t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (it.title || "Untitled");
+    const t = document.createElement("div"); t.className = "t"; t.textContent = (it.locked ? "🔒 " : "") + (it.mood ? it.mood + " " : "") + (window.VaultCollection.is(it.section) ? window.VaultCollection.title(it) : (it.title || "Untitled"));
     const m = document.createElement("div"); m.className = "m";
     const pc = (it.photos || []).length ? `📷${it.photos.length} ` : "";
     const nf = (it.fields || []).length;
     if (section === "journal") m.textContent = pc + fmtDate(it.date) + (it.body ? " — " + it.body.slice(0, 80) : "");
     else if (section === "info") m.textContent = pc + (it.category || "Uncategorized") + (nf ? ` · ${nf} detail${nf === 1 ? "" : "s"}` : "");
+    else if (window.VaultCollection.is(section)) m.textContent = pc + window.VaultCollection.meta(it);
     else m.textContent = pc + new Date(it.updated).toLocaleString() + (it.body ? " — " + it.body.slice(0, 60) : "");
     el.append(t, m);
     el.onclick = () => openItem(it.id);
@@ -582,9 +589,10 @@ function newEntry() {
   const it = { id: crypto.randomUUID(), section, title: "", body: "", tags: [], photos: [], created: now, updated: now };
   if (section === "journal") { it.date = today(); it.title = fmtDate(it.date); it.mood = ""; }
   if (section === "info") { it.category = ""; it.fields = [{ k: "", v: "", secret: false }]; }
+  window.VaultCollection.setup(it);
   items.set(it.id, it); saveSoon(it);
   openItem(it.id);
-  (section === "journal" ? $("f-body") : $("f-title")).focus();
+  (section === "journal" || (window.VaultCollection.SECTIONS[section] || {}).hideTitle ? $("f-body") : $("f-title")).focus();
 }
 $("new-btn").onclick = newEntry;
 
@@ -605,6 +613,7 @@ function renderEditor() {
   $("cat-wrap").classList.toggle("hidden", it.section !== "info");
   $("fields-wrap").classList.toggle("hidden", it.section !== "info");
   $("body-lbl").textContent = it.section === "info" ? "Notes" : it.section === "journal" ? "Dear diary…" : "Note";
+  window.VaultCollection.decorate(it);
   if (it.section === "journal") { $("f-date").value = it.date || ""; renderMoods(it); }
   if (it.section === "info") {
     $("f-cat").value = it.category || "";
@@ -643,7 +652,14 @@ function renderFields(it) {
 }
 $("add-field").onclick = () => { const it = cur(); it.fields = it.fields || []; it.fields.push({ k: "", v: "", secret: false }); touch(); renderFields(it); $("fields").lastChild.querySelector(".k").focus(); };
 $("f-title").oninput = e => { cur().title = e.target.value; touch(); };
-$("f-body").oninput = e => { cur().body = e.target.value; touch(); };
+$("f-body").oninput = e => { cur().body = e.target.value; window.VaultCollection.onBody(cur()); touch(); };
+$("bulk-btn").onclick = () => window.VaultCollection.bulkDialog();
+window.VaultCollection.init({
+  add: it => { items.set(it.id, it); saveSoon(it); renderList(); },
+  areas: () => K ? window.VaultPlanner.areas() : [],
+  touch: () => touch(),
+  toast: m => toast(m),
+});
 $("f-tags").oninput = e => { cur().tags = e.target.value.split(",").map(s => s.trim()).filter(Boolean); touch(); };
 $("f-date").oninput = e => { cur().date = e.target.value; touch(); };
 $("f-cat").oninput = e => { cur().category = e.target.value; touch(); };

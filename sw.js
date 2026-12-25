@@ -1,6 +1,6 @@
 // Keeps the app itself available offline. It never stores your diary or talks to OneDrive.
-const CACHE = "my-vault-v4";
-const SHELL = ["./", "index.html", "style.css", "app.js", "planner.js", "config.js", "redirect.html", "redirect.js",
+const CACHE = "my-vault-v5";
+const SHELL = ["./", "index.html", "style.css", "app.js", "collection.js", "planner.js", "config.js", "redirect.html", "redirect.js",
   "vendor/msal-browser.min.js", "vendor/msal-redirect-bridge.min.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
