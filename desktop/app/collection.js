@@ -32,9 +32,9 @@ any part can't be read.
 6. QUESTIONS: ask me 5, one at a time, and wait for my answers.
 7. MY 30 DAYS: from my answers, pick ONE practice, with a daily
    action and a weekly check.
-8. FOR MY COMPASS: up to 3 lessons, each tagged Energy, Work, Love
-   or Freedom. Flag any that conflict with what's already there.
-   (I'll paste my compass if you need it.)
+8. FOR MY AREAS: up to 3 lessons, each tagged with one of my life areas
+   (like Health, Wealth, Relationships). Flag any that conflict with what's already there.
+   (I'll paste my areas if you need them.)
 9. REMEMBER IT: a one-page cheat sheet and 10 flashcards.`;
   const is = sec => !!SECTIONS[sec];
   const short = (s, n) => { s = (s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
@@ -80,8 +80,8 @@ any part can't be read.
     if (!showArea) return;
     const row = el("div", { class: "xrow" });
     const areas = host.areas() || [];
-    const sel = el("select", { class: "xarea", title: "Which part of your compass does this belong to?" },
-      el("option", { value: "" }, "🧭 Compass area…"), ...areas.map(a => { const o = el("option", { value: a.id }, a.icon + " " + a.name); if (a.id === it.area) o.selected = true; return o; }));
+    const sel = el("select", { class: "xarea", title: "Which area does this belong to?" },
+      el("option", { value: "" }, "🧭 Area…"), ...areas.map(a => { const o = el("option", { value: a.id }, a.icon + " " + a.name); if (a.id === it.area) o.selected = true; return o; }));
     sel.onchange = () => { it.area = sel.value || null; host.touch(); };
     row.append(sel);
     if (s) {
@@ -130,7 +130,7 @@ any part can't be read.
     });
     out.append(el("button", { type: "button", class: "ghost addrow", onclick: () => { x.cards.push({ q: "", a: "" }); host.touch(); decorate(it); const qs = out.ownerDocument.querySelectorAll(".card-row input"); const n = $("xfields").querySelectorAll(".card-row input"); if (n.length) n[n.length - 2].focus(); } }, "＋ Add a card"));
     // lessons for the compass
-    out.append(el("div", { class: "lbl" }, "🧭 Add to my compass (up to 3 lessons)"));
+    out.append(el("div", { class: "lbl" }, "🧭 Add to an area (up to 3 lessons)"));
     const areas = host.areas() || [];
     x.compass.forEach((l, i) => {
       const t = el("input", { type: "text", placeholder: "The lesson, in a few words" }); t.value = l.text || ""; t.oninput = () => { l.text = t.value; host.touch(); };
@@ -262,7 +262,7 @@ any part can't be read.
       if ((x.compass || []).some(l => l.text)) out.push("Lessons for my compass:\n" + x.compass.filter(l => l.text).map(l => "- " + l.text + (l.area ? " (" + areaName(l.area) + ")" : "")).join("\n"));
       if ((x.cards || []).length) out.push("Flashcards:\n" + x.cards.map((c, i) => `${i + 1}. Q: ${c.q}\n   A: ${c.a}`).join("\n"));
     }
-    if (it.area) out.push("Compass area: " + areaName(it.area).replace(/^\S+\s/, ""));
+    if (it.area) out.push("Area: " + areaName(it.area).replace(/^\S+\s/, ""));
     if ((it.tags || []).length) out.push("Tags: " + it.tags.join(", "));
     return out.join("\n");
   }

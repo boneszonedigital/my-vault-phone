@@ -359,3 +359,7 @@ nav .tools button.odstat.warn, nav .tools button.odstat.signin { color: #b4542d;
 .badge.due-late { color: #fff; background: #c0392b; border-color: #c0392b; }
 .badge.due-today { background: var(--sel); border-color: var(--accent); font-weight: 600; }
 .tmeta .psel, .tmeta input.tdate { width: auto; flex: 0 1 auto; }
+
+.remindbox { margin: 6px 0 0 34px; padding: 10px; border: 1px solid var(--accent); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.remindbox .tmeta { padding-left: 0; margin-top: 0; }
+.rbtn.on { color: var(--accent); font-weight: 600; }

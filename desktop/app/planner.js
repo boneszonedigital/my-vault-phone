@@ -9,7 +9,7 @@
 window.VaultPlanner = (() => {
   const $ = id => document.getElementById(id);
   let host = null;      // { getData, changed, openItem(id), newJournal(date), filterNotes(tag) }
-  let page = "today", viewDay = null, editing = null, taskFilter = "all", showDone = false, editCats = false, lastCat = null;
+  let page = "today", viewDay = null, editing = null, taskFilter = "all", showDone = false, editCats = false, lastCat = null, remindOpen = null;
 
   const uid = () => crypto.randomUUID();
   const dayKey = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
@@ -63,7 +63,7 @@ window.VaultPlanner = (() => {
     "Kindness", "Compassion", "Resilience", "Consistency", "Generosity", "Self-control", "Wisdom", "Curiosity", "Faith",
     "Responsibility", "Loyalty", "Respect", "Perseverance", "Calm", "Love", "Hope", "Optimism", "Justice", "Temperance", "Presence", "Service"];
   function areaSelect(value, onchange, opts = {}) {
-    const sel = el("select", { class: "psel asel", title: "Compass area", disabled: !!opts.disabled },
+    const sel = el("select", { class: "psel asel", title: "Area", disabled: !!opts.disabled },
       el("option", { value: "" }, opts.inherited ? "⤴ " + areaLabel(opts.inherited) : "🧭 Area…"),
       ...areas().map(a => { const o = el("option", { value: a.id }, a.icon + " " + a.name); if (a.id === value) o.selected = true; return o; }));
     sel.onchange = () => onchange(sel.value || null);
@@ -383,7 +383,7 @@ window.VaultPlanner = (() => {
   /* ---------- 🧭 My compass ---------- */
   function compassPage() {
     const wrap = el("div", { class: "mbody planner" });
-    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🧭 My compass"), el("span", { class: "grow" }), fbButton("page:compass", "My whole compass", () => areas().map(areaText).join("\n\n-----\n\n") + practiceText())),
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "🧭 Area"), el("span", { class: "grow" }), fbButton("page:compass", "All my areas", () => areas().map(areaText).join("\n\n-----\n\n") + practiceText())),
       el("p", { class: "small" }, "Who you want to be in each part of life. Goals, habits, quotes and lessons link here, so you can see everything for one area in one place."));
     wrap.append(practiceCard(false));
     const items = host.getData().items;
@@ -394,10 +394,10 @@ window.VaultPlanner = (() => {
       const name = el("input", { type: "text", class: "cname", value: a.name, readonly: L, title: "Rename this area" });
       name.oninput = () => { a.name = name.value || a.name; changed(); };
       const lockBtn = el("button", { class: "ghost lockbtn" + (L ? " on" : ""), title: L ? "Locked. Tap to unlock (needs your password)" : "Lock this area so it can't be changed", onclick: async () => {
-        if (L) { if (!(await host.unlock("this compass area"))) return; a.locked = false; } else a.locked = true;
+        if (L) { if (!(await host.unlock("this area"))) return; a.locked = false; } else a.locked = true;
         changed(); render();
       } }, L ? "🔒" : "🔓");
-      card.append(el("div", { class: "chead" }, el("span", { class: "cicon" }, a.icon), name, el("span", { class: "grow" }), fbButton("area:" + a.id, "My compass: " + a.name, () => areaText(a), true), lockBtn),
+      card.append(el("div", { class: "chead" }, el("span", { class: "cicon" }, a.icon), name, el("span", { class: "grow" }), fbButton("area:" + a.id, "Area: " + a.name, () => areaText(a), true), lockBtn),
         el("div", { class: "small" }, a.covers || ""));
       const field = (label, key, ph) => {
         const i = el("input", { type: "text", value: a[key] || "", placeholder: ph, readonly: L });
@@ -407,17 +407,17 @@ window.VaultPlanner = (() => {
       card.append(field("Who I am at my best", "best", "e.g. Strong, rested and clear-headed"));
       // virtue: preset list or your own
       const custom = a.virtue && !VIRTUES.includes(a.virtue);
-      const vsel = el("select", { disabled: L }, el("option", { value: "" }, "Pick a virtue…"),
+      const vsel = el("select", { disabled: L }, el("option", { value: "" }, "Pick a value…"),
         ...VIRTUES.map(v => { const o = el("option", { value: v }, v); if (v === a.virtue) o.selected = true; return o; }),
         (() => { const o = el("option", { value: "__other" }, "✏️ My own…"); if (custom) o.selected = true; return o; })());
-      const vin = el("input", { type: "text", class: custom ? "" : "hidden", value: custom ? a.virtue : "", placeholder: "Type your virtue", readonly: L });
+      const vin = el("input", { type: "text", class: custom ? "" : "hidden", value: custom ? a.virtue : "", placeholder: "Type your value", readonly: L });
       vsel.onchange = () => {
         if (vsel.value === "__other") { vin.classList.remove("hidden"); vin.focus(); a.virtue = vin.value; }
         else { vin.classList.add("hidden"); a.virtue = vsel.value; }
         changed();
       };
       vin.oninput = () => { a.virtue = vin.value; changed(); };
-      card.append(el("div", { class: "cfield" }, el("div", { class: "lbl" }, "My virtue"), el("div", { class: "mrow tight" }, vsel, vin)));
+      card.append(el("div", { class: "cfield" }, el("div", { class: "lbl" }, "My value"), el("div", { class: "mrow tight" }, vsel, vin)));
       card.append(field("My next step", "next", "One thing to do next"));
       const wk = weekTally(todayKey(), a.id);
       if (wk.set) card.append(el("div", { class: "small cweek" }, `🌅 This week: kept ${wk.yes} of ${wk.set} morning actions` + (wk.partly ? `, ${wk.partly} partly` : "") + "."));
@@ -500,7 +500,7 @@ window.VaultPlanner = (() => {
     const card = el("div", { class: "msec morning" });
     card.append(el("div", { class: "mhead", style: "margin:10px 0 4px" },
       el("h3", { style: "margin:0" }, k > t ? "🌅 Tomorrow I'll…" : "🌅 Morning line"), el("span", { class: "grow" }),
-      el("span", { class: "linky small", onclick: () => show("compass") }, "My compass →")));
+      el("span", { class: "linky small", onclick: () => show("compass") }, "Area page →")));
     card.append(el("p", { class: "small", style: "margin:0 0 6px" }, "One small action per area. Leave any blank."));
     for (const a of areas()) {
       const m = rec && rec.morning && rec.morning[a.id] || {};
@@ -525,7 +525,7 @@ window.VaultPlanner = (() => {
         el("div", { class: "mline-lbl" }, "Today in ", el("b", {}, a.icon + " " + a.name), virtue ? [" I'll show ", el("b", {}, virtue), " by"] : " I'll"),
         inp));
     }
-    if (!areas().some(a => a.virtue)) card.append(el("p", { class: "small" }, "Tip: pick a virtue for each area in ", el("span", { class: "linky", onclick: () => show("compass") }, "My compass"), " and it shows up here."));
+    if (!areas().some(a => a.virtue)) card.append(el("p", { class: "small" }, "Tip: pick a value for each area on the ", el("span", { class: "linky", onclick: () => show("compass") }, "Area page"), " and it shows up here."));
     return card;
   }
   function eveningCard(k, t) {
@@ -583,7 +583,7 @@ window.VaultPlanner = (() => {
   }
   const habitsText = () => { const hs = D().habits.filter(h => !h.archived); return hs.length ? "My habits:\n" + hs.map(habitLine).join("\n") : "(No habits yet.)"; };
   function areaText(a) {
-    const out = [`Compass area: ${a.name}` + (a.covers ? ` (${a.covers})` : ""), `Who I am at my best: ${a.best || "-"}`, `My virtue: ${a.virtue || "-"}`, `My next step: ${a.next || "-"}`];
+    const out = [`Area: ${a.name}` + (a.covers ? ` (${a.covers})` : ""), `Who I am at my best: ${a.best || "-"}`, `My value: ${a.virtue || "-"}`, `My next step: ${a.next || "-"}`];
     const gs = D().goals.filter(g => areaOf(g) === a.id); if (gs.length) out.push("Goals:\n" + gs.map(gLine).join("\n"));
     const hs = D().habits.filter(h => !h.archived && habitArea(h) === a.id); if (hs.length) out.push("Habits:\n" + hs.map(habitLine).join("\n"));
     const bl = bookLessons(a.id); if (bl.length) out.push("Lessons from books:\n" + bl.map(({ l, it }) => `- ${l.text} (${it.title || "book"})`).join("\n"));
@@ -619,7 +619,7 @@ window.VaultPlanner = (() => {
   const practiceText = () => { const P = D().compass.practice; return P ? `\n\n-----\n\n30-day practice: ${P.text} (day ${practiceDay(P)} of 30, ${Object.keys(P.log).length} days done)` : ""; };
   function startPractice(text, area, from) {
     const C = D().compass;
-    if (C.practice) { alert("You already have a 30-day practice going:\n\n" + C.practice.text + "\n\nFinish or end it first (on the Compass page)."); return false; }
+    if (C.practice) { alert("You already have a 30-day practice going:\n\n" + C.practice.text + "\n\nFinish or end it first (on the Area page)."); return false; }
     C.practice = { id: uid(), text, area: area || null, from: from || null, start: todayKey(), log: {} };
     changed(); render(); return true;
   }
@@ -730,7 +730,7 @@ window.VaultPlanner = (() => {
       el("h3", {}, f.id ? "Edit habit" : "New habit"), name,
       el("div", { class: "lbl" }, "Icon"), emo,
       el("div", { class: "lbl" }, "Which days?"), days,
-      el("div", { class: "lbl" }, "Part of my compass"), el("div", { class: "mrow tight" }, asel, gsel),
+      el("div", { class: "lbl" }, "Part of an area"), el("div", { class: "mrow tight" }, asel, gsel),
       el("div", { class: "mrow" },
         el("button", { class: "primary", onclick: save }, f.id ? "Save" : "Add habit"),
         el("button", { onclick: () => { editing = null; render(); } }, "Cancel"),
@@ -771,6 +771,32 @@ window.VaultPlanner = (() => {
     };
     return sel;
   }
+  // 🔔 Reminders go into the phone's / computer's calendar (Google Calendar), which does the alerting.
+  const pad = n => String(n).padStart(2, "0");
+  function calUrl(x, when) {
+    const d = new Date(when), e = new Date(d.getTime() + 30 * 60000);
+    const f = t => `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}T${pad(t.getHours())}${pad(t.getMinutes())}00`;
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("🔔 " + x.text) +
+      "&dates=" + f(d) + "/" + f(e) + "&details=" + encodeURIComponent("Reminder from My Vault · " + x.cat);
+  }
+  const remindLabel = r => { const d = new Date(r); return shortDate(r.slice(0, 10)) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+  function remindBox(x, t) {
+    const now = new Date(), later = new Date(now.getTime() + 60 * 60000);
+    const date = el("input", { type: "date", class: "psel tdate", value: (x.remind || "").slice(0, 10) || x.due || t });
+    const time = el("input", { type: "time", class: "psel ttime", value: (x.remind || "").slice(11, 16) || `${pad(later.getHours())}:00` });
+    const go = () => {
+      if (!date.value || !time.value) { alert("Pick a day and a time."); return; }
+      x.remind = date.value + "T" + time.value; remindOpen = null; changed(); render();
+      window.open(calUrl(x, x.remind), "_blank", "noopener");
+    };
+    return el("div", { class: "remindbox" },
+      el("div", { class: "small" }, "🔔 When should your calendar remind you?"),
+      el("div", { class: "tmeta" }, date, time),
+      el("div", { class: "tmeta" }, el("button", { class: "primary", onclick: go }, "Add to calendar"),
+        x.remind && el("button", { class: "ghost", onclick: () => { x.remind = null; remindOpen = null; changed(); render(); } }, "Remove reminder"),
+        el("button", { class: "ghost", onclick: () => { remindOpen = null; render(); } }, "Cancel")),
+      el("div", { class: "small" }, "Your calendar opens with the reminder filled in. Tap Save there."));
+  }
   function addTask(text, cat, due) {
     const x = { id: uid(), text: text.trim(), cat: cat || D().taskCats[0] || "Personal", due: due || "", done: false, doneAt: null, created: Date.now() };
     D().tasks.push(x); lastCat = x.cat; changed(); return x;
@@ -785,7 +811,9 @@ window.VaultPlanner = (() => {
     return el("div", { class: "taskrow" + (x.done ? " muted" : "") },
       el("div", { class: "lrow todo-row" }, box, txt,
         el("button", { class: "ghost xbtn", title: "Delete", onclick: () => { if (!x.done && !confirm("Delete this to-do?")) return; D().tasks.splice(D().tasks.indexOf(x), 1); changed(); render(); } }, "×")),
-      el("div", { class: "tmeta" }, catSelect(x.cat, v => { x.cat = v; changed(); render(); }), date, dueBadge(x, t)));
+      el("div", { class: "tmeta" }, catSelect(x.cat, v => { x.cat = v; changed(); render(); }), date, dueBadge(x, t),
+        !x.done && el("button", { class: "ghost rbtn" + (x.remind ? " on" : ""), title: "Remind me", onclick: () => { remindOpen = remindOpen === x.id ? null : x.id; render(); } }, x.remind ? "🔔 " + remindLabel(x.remind) : "🔔 Remind me")),
+      remindOpen === x.id && !x.done ? remindBox(x, t) : null);
   }
   function addBox(t, opts = {}) {
     const cats = D().taskCats;

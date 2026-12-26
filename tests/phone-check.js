@@ -45,6 +45,7 @@ const SIZES = [
     await w.click('nav button[data-sec=tasks]'); await w.waitForTimeout(150); await check('To-dos page (empty)');
     await w.fill('#task-new', 'Call the dentist about the cleaning appointment'); await w.click('.taskadd button.primary'); await w.waitForTimeout(150);
     await w.click('text=＋ Add / edit categories'); await check('To-dos categories editor'); await w.click('text=＋ Add / edit categories');
+    await w.click('.taskrow .rbtn'); await check('Remind me box'); await w.click('.remindbox button:has-text("Cancel")');
     await check('To-dos page (with items)');
     for (const sec of ['today', 'tasks', 'habits', 'goals', 'journal', 'notes']) { await w.click(`nav button[data-sec=${sec}]`); await w.waitForTimeout(150); await check(sec + ' page'); }
     await w.click('#more-btn'); await w.waitForTimeout(150); await check('⋯ More menu');

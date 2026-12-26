@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. It never stores your diary or talks to OneDrive.
-const CACHE = "my-vault-v20";
+const CACHE = "my-vault-v21";
 const SHELL = ["./", "index.html", "style.css", "app.js", "collection.js", "planner.js", "config.js", "redirect.html", "redirect.js",
   "vendor/msal-browser.min.js", "vendor/msal-redirect-bridge.min.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];

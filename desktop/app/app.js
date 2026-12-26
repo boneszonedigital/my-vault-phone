@@ -227,7 +227,7 @@ window.VaultSync.init({
   },
 });
 $("od-connect").onclick = async () => {
-  if (!confirm("Connect OneDrive?\n\nA Microsoft sign-in window opens. Then your journal, notes, quotes, lessons, recordings, books, Today, Habits, Goals and Compass sync with your phone, always encrypted.\n\nPersonal Info and Money stay on this computer only.")) return;
+  if (!confirm("Connect OneDrive?\n\nA Microsoft sign-in window opens. Then your journal, notes, quotes, lessons, recordings, books, Today, To-dos, Habits, Goals and Areas sync with your phone, always encrypted.\n\nPersonal Info and Money stay on this computer only.")) return;
   if (await window.VaultSync.connect()) toast("☁️ Connected. Your phone and computer now share My Vault.", 6000);
   odMenu();
 };
