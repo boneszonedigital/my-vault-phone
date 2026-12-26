@@ -287,3 +287,4 @@ nav .tools button.odbig { color: #fff; background: var(--accent); border-radius:
 
 .lockbox .odbig { margin-top: 10px; color: #fff; background: var(--accent); border: none; font-weight: 600; }
 .ver { color: var(--muted); text-align: center; margin-top: 8px; opacity: .7; }
+@media (max-width: 760px) { #editor .bar { flex-wrap: wrap; row-gap: 6px; } #editor .bar .status { flex: 1 1 100%; order: 9; font-size: 12px; } }

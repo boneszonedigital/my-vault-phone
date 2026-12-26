@@ -25,5 +25,8 @@
   Computer sync: desktop/app/sync.js (renderer) + od:* handlers in desktop/main.js. Personal Info and Money never sync.
 
 ## Before delivering
+- Phone: run `node tests/phone-check.js` (with `python3 -m http.server 8765` running in the repo). It must say ✅.
+- Never hide a button based on a remembered "mode" alone; check the real state (e.g. Connect OneDrive shows whenever the phone isn't signed in).
+- Bump the "Version N" text in index.html together with CACHE in sw.js, so the person can tell which version they have.
 - Run every test for both apps (phone + computer), including a phone-plus-computer sync test against a fake OneDrive.
 - Look at screenshots of what you changed at phone size, with large text.
