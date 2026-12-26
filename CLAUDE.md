@@ -43,3 +43,4 @@
   Computer version: 1.10 (one zip). Phone: next Version number.
 - They may rename the Compass areas to Health, Wealth, Relationships, Personal enrichment themselves (no code change).
 - Rename "virtue" to "value" everywhere the person sees it (Compass, morning line, picker, guide text, feedback text). Keep the stored field name "virtue" so existing data still works.
+- Rename "Compass" to "Area" everywhere the person sees it (menu button, page title, "My compass →" links, "Part of my compass", guide and feedback text). Keep the stored field name "compass" so existing data still works.
