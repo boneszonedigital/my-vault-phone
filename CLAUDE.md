@@ -42,3 +42,4 @@
   link and/or .ics download) so the calendar alerts them. They're fine with the to-do text being in their calendar.
   Computer version: 1.10 (one zip). Phone: next Version number.
 - They may rename the Compass areas to Health, Wealth, Relationships, Personal enrichment themselves (no code change).
+- Rename "virtue" to "value" everywhere the person sees it (Compass, morning line, picker, guide text, feedback text). Keep the stored field name "virtue" so existing data still works.
