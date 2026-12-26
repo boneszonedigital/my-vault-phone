@@ -24,6 +24,12 @@
   Redirect URIs: SPA https://boneszonedigital.github.io/my-vault-phone/redirect.html, and desktop http://localhost.
   Computer sync: desktop/app/sync.js (renderer) + od:* handlers in desktop/main.js. Personal Info and Money never sync.
 
+## OneDrive rules (learned the hard way)
+- Phone downloads must use the item's "@microsoft.graph.downloadUrl". Never fetch ".../content" from the
+  browser: Microsoft answers with a redirect to another site and phone browsers block it.
+- Test sync against tests/fake-onedrive.js (it redirects like Microsoft does) with tests/onedrive-route.js
+  forwarding the phone's traffic. Start a fresh fake for each test.
+
 ## Before delivering
 - Phone: run `node tests/phone-check.js` (with `python3 -m http.server 8765` running in the repo). It must say ✅.
 - Never hide a button based on a remembered "mode" alone; check the real state (e.g. Connect OneDrive shows whenever the phone isn't signed in).

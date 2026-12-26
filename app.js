@@ -156,14 +156,28 @@ async function graph(url, opts = {}, tries = 0) {
   return r;
 }
 const pathUrl = p => `${GRAPH}:/${p.split("/").map(encodeURIComponent).join("/")}`;
+// Downloads: Microsoft answers "/content" with a redirect that phone browsers refuse, so use the
+// item's own pre-signed download link ("@microsoft.graph.downloadUrl") instead.
+const DLU = "@microsoft.graph.downloadUrl";
+async function fetchDownload(info) {
+  let url = info && info[DLU];
+  if (!url) { const m = await graph(GRAPH_ITEM + info.id); if (!m.ok) throw new Error("OneDrive error " + m.status); url = (await m.json())[DLU]; }
+  if (!url) throw new Error("OneDrive gave no download link");
+  let r;
+  for (let t = 0; ; t++) {
+    try { r = await fetch(url); } catch (e) { if (t < 2) { await sleep(1500 * (t + 1)); continue; } throw e; }
+    if (r.status >= 500 && t < 3) { await sleep(1000 * (t + 1)); continue; }
+    break;
+  }
+  if (!r.ok) throw new Error("OneDrive download error " + r.status);
+  return new Uint8Array(await r.arrayBuffer());
+}
 async function odGetJSON(path) {             // -> { etag, data } | null
-  const m = await graph(pathUrl(path) + "?$select=id,eTag");
+  const m = await graph(pathUrl(path));
   if (m.status === 404) return null;
   if (!m.ok) throw new Error("OneDrive error " + m.status);
   const info = await m.json();
-  const c = await graph(GRAPH_ITEM + info.id + "/content");
-  if (!c.ok) throw new Error("OneDrive download error " + c.status);
-  return { etag: info.eTag, data: await c.json() };
+  return { etag: info.eTag, data: JSON.parse(dec.decode(await fetchDownload(info))) };
 }
 async function odPut(path, body, type) {      // -> eTag
   const r = await graph(pathUrl(path) + ":/content", { method: "PUT", headers: { "Content-Type": type }, body });
@@ -171,7 +185,7 @@ async function odPut(path, body, type) {      // -> eTag
   return (await r.json()).eTag;
 }
 async function odList(folder) {               // -> [{ id, name, eTag }]
-  let url = pathUrl(folder) + ":/children?$select=id,name,eTag&$top=999";
+  let url = pathUrl(folder) + ":/children?$top=999";
   const out = [];
   while (url) {
     const r = await graph(url);
@@ -183,11 +197,7 @@ async function odList(folder) {               // -> [{ id, name, eTag }]
   }
   return out;
 }
-async function odDownloadById(id) {
-  const r = await graph(GRAPH_ITEM + id + "/content");
-  if (!r.ok) throw new Error("OneDrive download error " + r.status);
-  return new Uint8Array(await r.arrayBuffer());
-}
+const odDownload = f => fetchDownload(f);
 async function odDelete(path) {
   const r = await graph(pathUrl(path), { method: "DELETE" });
   if (!r.ok && r.status !== 404) throw new Error("OneDrive delete error " + r.status);
@@ -231,9 +241,9 @@ async function photoURL(id) {
 }
 async function graphPhoto(id) {
   if (!navigator.onLine || !signedIn()) throw new Error("offline");
-  const r = await graph(pathUrl(`photos/${id}.bin`) + ":/content");
-  if (!r.ok) throw new Error("missing");
-  return new Uint8Array(await r.arrayBuffer());
+  const m = await graph(pathUrl(`photos/${id}.bin`));
+  if (!m.ok) throw new Error("missing");
+  return fetchDownload(await m.json());
 }
 function referencedPhotos() {
   const s = new Set();
@@ -278,7 +288,7 @@ async function sync() {
       if (changed) { renderList(); const it = cur(); if (it && changed.has(it.id) && !saveTimers.has(it.id)) renderEditor(); else if (!it && currentId) { currentId = null; renderEditor(); } }
     } catch (e) {
       if (e instanceof NeedsSignIn) setSync("warn", "⚠ Tap to reconnect OneDrive");
-      else setSync("warn", "⚠ Sync problem, tap to retry");
+      else setSync("warn", "⚠ Sync problem (" + String(e && e.message || e).slice(0, 60) + "). Tap to retry");
       console.warn("sync failed", e);
     } finally {
       syncing = null;
@@ -315,7 +325,7 @@ async function syncOnce() {
     const id = f.name.slice(0, -5);
     const rec = await dbGet("items", id);
     if (rec && rec.etag === f.eTag) continue;
-    const raw = JSON.parse(dec.decode(await odDownloadById(f.id)));
+    const raw = JSON.parse(dec.decode(await odDownload(f)));
     const rrec = { id, iv: unb64(raw.iv), ct: unb64(raw.ct) };
     let r;
     try { r = await decryptItemRec(rrec); } catch { console.warn("skipping unreadable entry", id); continue; }
