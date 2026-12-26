@@ -103,6 +103,7 @@ let K = null;          // { key: CryptoKey, raw: Uint8Array }
 let items = new Map(); // id -> decrypted entry (including deleted "tombstones")
 let section = "today", currentId = null;
 const localOnly = () => localStorage.getItem("localOnly") === "1";   // vault lives only on this phone (no OneDrive yet)
+const needsConnect = () => localOnly() || (typeof signedIn === "function" && !signedIn());
 const urlCache = new Map();
 
 /* ---------------- Microsoft sign-in ---------------- */
@@ -452,7 +453,8 @@ $("st-create").addEventListener("submit", async e => {
 /* ---------------- Lock / unlock ---------------- */
 function showLock(msg) {
   show("lock");
-  if (localOnly()) $("lock-foot").textContent = "Saved only on this phone, encrypted. Syncing with your computer can be added later.";
+  if (localOnly()) $("lock-foot").textContent = "Saved only on this phone, encrypted. Tap Connect OneDrive to sync with your computer.";
+  $("lock-od").classList.toggle("hidden", !needsConnect() || !clientId());
   $("pw1").value = ""; $("lock-err").textContent = msg || "";
   $("pw1").focus();
 }
@@ -485,25 +487,27 @@ async function enterApp(raw) {
   }
   $("pw1").value = ""; $("join-pw").value = ""; $("new-pw1").value = ""; $("new-pw2").value = "";
   addGuideNote();
-  $("od-btn").classList.toggle("hidden", !localOnly());
-  $("sync-btn").classList.toggle("hidden", localOnly());
+  $("od-btn").classList.toggle("hidden", !needsConnect());
+  $("sync-btn").classList.toggle("hidden", needsConnect());
   show("app");
   setSection(section || "today");
   bumpActivity();
   setSync("idle", "☁ …");
-  if (localOnly() && localStorage.getItem("connectPending") === "1") await finishConnect();
+  if (localStorage.getItem("connectPending") === "1") await finishConnect();
   sync();
 }
 // A phone that started "on this phone only" joins OneDrive: everything on it is uploaded (still encrypted).
-$("od-btn").onclick = async () => {
-  closeMore();
+$("lock-od").onclick = () => startConnect(true);
+$("od-btn").onclick = () => { closeMore(); startConnect(false); };
+async function startConnect(fromLock) {
   if (!confirm("Connect OneDrive?\n\nYou'll sign in with your Microsoft account. Then unlock My Vault again, and everything on this phone is uploaded to your OneDrive, still encrypted with your password.")) return;
+  if (fromLock) { localStorage.setItem("connectPending", "1"); try { if (!msalApp) await initMsal(); await signIn(); } catch (e) { localStorage.removeItem("connectPending"); alert("Sign-in didn't start: " + (e.errorMessage || e.message)); } return; }
   if (!clientId()) return alert("OneDrive isn't set up in this version yet.");
   localStorage.setItem("connectPending", "1");
   try { await flushSaves(); } catch {}
   try { if (!msalApp) await initMsal(); await signIn(); }
   catch (e) { localStorage.removeItem("connectPending"); alert("Sign-in didn't start: " + (e.errorMessage || e.message)); }
-};
+}
 async function finishConnect() {
   if (!signedIn()) { localStorage.removeItem("connectPending"); const ae = sessionStorage.getItem("authError"); sessionStorage.removeItem("authError"); alert("OneDrive sign-in didn't finish" + (ae ? ": " + ae : ".") + " Nothing changed. You can try again from ⋯ More."); return; }
   try {
@@ -514,7 +518,7 @@ async function finishConnect() {
       return;
     }
     localStorage.removeItem("localOnly"); localStorage.removeItem("connectPending");
-    $("od-btn").classList.add("hidden"); $("sync-btn").classList.remove("hidden");
+    $("od-btn").classList.add("hidden"); $("lock-od").classList.add("hidden"); $("sync-btn").classList.remove("hidden");
     toast("☁️ Connected. Uploading your vault to OneDrive (encrypted)…", 6000);
   } catch (e) {
     alert("Couldn't reach OneDrive (" + (e.message || e) + "). Check your internet and try again from ⋯ More.");
