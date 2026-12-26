@@ -280,3 +280,7 @@ dialog .actions .grow { flex: 1; }
 .pcell.on { background: var(--accent); } .pcell.today { outline: 2px solid var(--accent); } .pcell.fut { opacity: .4; }
 #bookprompt-btn, #secfb-btn { white-space: nowrap; }
 .compass input.cname { flex: 1 1 0; min-width: 0; } .compass .chead > .grow { display: none; }
+
+/* the More menu never runs off the screen */
+@media (max-width: 760px) { nav .tools { max-height: calc(100dvh - 110px); overflow-y: auto; } }
+nav .tools button.odbig { color: #fff; background: var(--accent); border-radius: 10px; font-weight: 600; margin-top: 6px; }

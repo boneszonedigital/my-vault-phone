@@ -1,0 +1,29 @@
+# Rules for working on My Vault (read before changing anything)
+
+## The person
+- Not technical. Give short, exact, one-path steps. No option lists, no jargon.
+- Don't ask for screenshots when you can test it yourself.
+- Updates for the computer app: ONE zip file only (never split pieces).
+- Never put their personal or financial data in code or in GitHub. Never commit vault files or spreadsheets.
+
+## Their phone (Samsung, Chrome) — test like this before saying anything works
+- They use LARGE TEXT. Every phone screen, menu and dialog must work on a short screen:
+  test with Playwright `devices['Pixel 7']` AND a viewport of 412x480.
+  Menus and dialogs must scroll and never run off the screen. Put the most important button at the TOP.
+- Refreshing the page locks the vault on purpose (the key only lives in memory).
+- After publishing to GitHub Pages it can take a few minutes to reach the phone.
+  Tell them to wait 10 minutes, then pull down to refresh. Bump CACHE in sw.js on every change.
+- Saves on the phone are delayed 500 ms: call flushSaves() before anything that leaves the page
+  (sign-in redirects, reloads).
+
+## Apps
+- Phone app: repo root (GitHub Pages: boneszonedigital.github.io/my-vault-phone/).
+- Computer app (Electron): desktop/ (build notes in desktop/BUILDING.md). Version in package.json and installer/installer.nsi.
+- Shared files: planner.js and collection.js must be identical in the root and desktop/app/.
+- OneDrive: Microsoft app (client) ID 826d9e64-e068-4a98-ba95-897f06dafe64.
+  Redirect URIs: SPA https://boneszonedigital.github.io/my-vault-phone/redirect.html, and desktop http://localhost.
+  Computer sync: desktop/app/sync.js (renderer) + od:* handlers in desktop/main.js. Personal Info and Money never sync.
+
+## Before delivering
+- Run every test for both apps (phone + computer), including a phone-plus-computer sync test against a fake OneDrive.
+- Look at screenshots of what you changed at phone size, with large text.
