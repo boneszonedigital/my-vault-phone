@@ -486,6 +486,7 @@ async function enterApp(raw) {
   $("pw1").value = ""; $("join-pw").value = ""; $("new-pw1").value = ""; $("new-pw2").value = "";
   addGuideNote();
   $("od-btn").classList.toggle("hidden", !localOnly());
+  $("sync-btn").classList.toggle("hidden", localOnly());
   show("app");
   setSection(section || "today");
   bumpActivity();
@@ -513,7 +514,7 @@ async function finishConnect() {
       return;
     }
     localStorage.removeItem("localOnly"); localStorage.removeItem("connectPending");
-    $("od-btn").classList.add("hidden");
+    $("od-btn").classList.add("hidden"); $("sync-btn").classList.remove("hidden");
     toast("☁️ Connected. Uploading your vault to OneDrive (encrypted)…", 6000);
   } catch (e) {
     alert("Couldn't reach OneDrive (" + (e.message || e) + "). Check your internet and try again from ⋯ More.");
