@@ -349,3 +349,13 @@ dialog .actions .grow { flex: 1; }
 nav .tools button.odstat { font-size: 12px; color: var(--muted); padding: 4px 10px; }
 nav .tools button.odstat.ok { color: #3a7d52; }
 nav .tools button.odstat.warn, nav .tools button.odstat.signin { color: #b4542d; }
+
+/* 📋 To-dos */
+.taskrow { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.taskrow:last-child { border-bottom: none; }
+.tmeta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 34px; margin-top: 4px; }
+.tmeta .psel { max-width: 100%; min-width: 0; }
+.taskadd .tmeta { padding-left: 0; }
+.badge.due-late { color: #fff; background: #c0392b; border-color: #c0392b; }
+.badge.due-today { background: var(--sel); border-color: var(--accent); font-weight: 600; }
+.tmeta .psel, .tmeta input.tdate { width: auto; flex: 0 1 auto; }

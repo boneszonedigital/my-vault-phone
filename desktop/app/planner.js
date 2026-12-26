@@ -9,7 +9,7 @@
 window.VaultPlanner = (() => {
   const $ = id => document.getElementById(id);
   let host = null;      // { getData, changed, openItem(id), newJournal(date), filterNotes(tag) }
-  let page = "today", viewDay = null, editing = null;
+  let page = "today", viewDay = null, editing = null, taskFilter = "all", showDone = false, editCats = false, lastCat = null;
 
   const uid = () => crypto.randomUUID();
   const dayKey = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
@@ -39,6 +39,8 @@ window.VaultPlanner = (() => {
     if (!d.today) d.today = { days: {} };
     if (!d.habits) d.habits = [];
     if (!d.goals) d.goals = [];
+    if (!d.tasks) d.tasks = [];
+    if (!d.taskCats) d.taskCats = ["Personal", "Business", "Home", "Errands", "Health", "Money"];
     if (!d.compass) d.compass = { areas: [
       { id: "energy", name: "Energy", icon: "⚡", covers: "Body, sleep, food, movement, state of mind", best: "", virtue: "", next: "" },
       { id: "work", name: "Work", icon: "💼", covers: "Business and job", best: "", virtue: "", next: "" },
@@ -159,6 +161,7 @@ window.VaultPlanner = (() => {
     if (items.length) top.append(el("div", { class: "small", style: "margin-top:6px" },
       done === items.length ? "🎉 All done!" : `${done} of ${items.length} done.` + (isToday ? " Anything unfinished comes along to tomorrow." : "")));
     wrap.append(top);
+    if (isToday) wrap.append(tasksCard(t));
 
     // This week's goals
     const wk = goalsAt("w", mondayOf(k));
@@ -740,13 +743,139 @@ window.VaultPlanner = (() => {
     return box;
   }
 
+
+  /* ---------- 📋 To-dos: personal task list with categories ----------
+     D().tasks = [{ id, text, cat, due: "YYYY-MM-DD" | "", done, doneAt, created }]   D().taskCats = ["Personal", ...] */
+  const openTasks = () => D().tasks.filter(x => !x.done);
+  const taskSort = (a, b) => (a.due || "9999") < (b.due || "9999") ? -1 : (a.due || "9999") > (b.due || "9999") ? 1 : a.created - b.created;
+  function dueBadge(x, t) {
+    if (!x.due) return null;
+    const cls = x.done ? "badge" : x.due < t ? "badge due-late" : x.due === t ? "badge due-today" : "badge";
+    const txt = x.due < t && !x.done ? "Overdue · " + shortDate(x.due) : x.due === t ? "Today" : x.due === addDays(t, 1) ? "Tomorrow" : shortDate(x.due);
+    return el("span", { class: cls }, "📅 " + txt);
+  }
+  function catSelect(value, onchange, cls) {
+    const cats = D().taskCats;
+    const sel = el("select", { class: "psel " + (cls || ""), title: "Category" },
+      ...cats.map(c => { const o = el("option", { value: c }, c); if (c === value) o.selected = true; return o; }),
+      el("option", { value: "__new" }, "＋ New category…"));
+    if (value && !cats.includes(value)) { const o = el("option", { value }, value); o.selected = true; sel.prepend(o); }
+    sel.onchange = () => {
+      if (sel.value === "__new") {
+        const n = (prompt("Name of the new category:") || "").trim();
+        if (n && !cats.includes(n)) cats.push(n);
+        if (n) { onchange(n); changed(); render(); } else sel.value = value || cats[0];
+        return;
+      }
+      onchange(sel.value);
+    };
+    return sel;
+  }
+  function addTask(text, cat, due) {
+    const x = { id: uid(), text: text.trim(), cat: cat || D().taskCats[0] || "Personal", due: due || "", done: false, doneAt: null, created: Date.now() };
+    D().tasks.push(x); lastCat = x.cat; changed(); return x;
+  }
+  function taskRow(x, t) {
+    const box = el("input", { type: "checkbox", class: "tick" }); box.checked = x.done;
+    box.onchange = () => { x.done = box.checked; x.doneAt = x.done ? Date.now() : null; changed(); render(); };
+    const txt = el("input", { type: "text", class: "todo" + (x.done ? " done" : ""), value: x.text });
+    txt.oninput = () => { x.text = txt.value; changed(); };
+    const date = el("input", { type: "date", class: "psel tdate", value: x.due || "", title: "Due date (optional)" });
+    date.onchange = () => { x.due = date.value || ""; changed(); render(); };
+    return el("div", { class: "taskrow" + (x.done ? " muted" : "") },
+      el("div", { class: "lrow todo-row" }, box, txt,
+        el("button", { class: "ghost xbtn", title: "Delete", onclick: () => { if (!x.done && !confirm("Delete this to-do?")) return; D().tasks.splice(D().tasks.indexOf(x), 1); changed(); render(); } }, "×")),
+      el("div", { class: "tmeta" }, catSelect(x.cat, v => { x.cat = v; changed(); render(); }), date, dueBadge(x, t)));
+  }
+  function addBox(t, opts = {}) {
+    const cats = D().taskCats;
+    let cat = opts.cat || (lastCat && cats.includes(lastCat) ? lastCat : cats[0]), due = opts.due || "";
+    const inp = el("input", { type: "text", id: opts.id || "task-new", class: "todo", placeholder: opts.placeholder || "Add a to-do…" });
+    const sel = catSelect(cat, v => { cat = v; lastCat = v; });
+    const date = el("input", { type: "date", class: "psel tdate", value: due, title: "Due date (optional)" });
+    date.onchange = () => { due = date.value; };
+    const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } addTask(v, cat, due); inp.value = ""; render(); const n = $(opts.id || "task-new"); if (n) n.focus(); };
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+    return el("div", { class: "taskadd" },
+      el("div", { class: "lrow todo-row" }, el("span", { class: "num-badge add" }, "＋"), inp),
+      el("div", { class: "tmeta" }, sel, opts.noDate ? null : date, el("button", { class: "primary", onclick: go }, "Add")));
+  }
+  function tasksCard(t) {
+    const due = openTasks().filter(x => x.due && x.due <= t).sort(taskSort);
+    const n = openTasks().length;
+    const sec = el("div", { class: "msec" }, el("div", { class: "lrow", style: "margin-bottom:6px" },
+      el("h3", { style: "margin:0" }, "📋 To-dos due today"), el("span", { class: "grow" }),
+      el("span", { class: "linky small", onclick: () => show("tasks") }, n ? `All to-dos (${n}) →` : "All to-dos →")));
+    if (due.length) for (const x of due) sec.append(taskRow(x, t));
+    else sec.append(el("p", { class: "small" }, n ? "Nothing due today. 👍" : "Add personal to-dos here, or open All to-dos to sort them by category."));
+    sec.append(addBox(t, { id: "task-today", due: t, noDate: true, placeholder: "Add a to-do for today…" }));
+    return sec;
+  }
+  function tasksPage() {
+    const t = todayKey(), d = D(), cats = d.taskCats;
+    const wrap = el("div", { class: "mbody planner" });
+    wrap.append(el("div", { class: "mhead" }, el("h2", {}, "📋 To-dos"), el("span", { class: "grow" }), fbButton("page:tasks", "All my to-dos", tasksText)));
+    wrap.append(el("div", { class: "msec" }, addBox(t)));
+    if (taskFilter !== "all" && taskFilter !== "due" && !cats.includes(taskFilter)) taskFilter = "all";
+    const open = openTasks(), cnt = c => open.filter(x => x.cat === c).length;
+    const chip = (key, label) => el("button", { class: taskFilter === key ? "on" : "", onclick: () => { taskFilter = key; render(); } }, label);
+    wrap.append(el("div", { class: "fbchips" }, chip("all", `All (${open.length})`), chip("due", `📅 Due (${open.filter(x => x.due && x.due <= t).length})`),
+      ...cats.map(c => chip(c, `${c} (${cnt(c)})`)),
+      el("button", { class: editCats ? "on" : "", onclick: () => { editCats = !editCats; render(); } }, "＋ Add / edit categories")));
+    if (editCats) {
+      const box = el("div", { class: "msec" }, el("h3", {}, "Categories"), el("p", { class: "small" }, "Add a new one at the bottom. Rename by typing. ↑ moves one up. You can only delete a category with no to-dos in it."));
+      cats.forEach((c, i) => {
+        const inp = el("input", { type: "text", class: "todo", value: c });
+        inp.onchange = () => { const v = inp.value.trim(); if (!v || cats.includes(v)) { inp.value = c; return; } for (const x of d.tasks) if (x.cat === c) x.cat = v; cats[i] = v; if (taskFilter === c) taskFilter = v; changed(); render(); };
+        const used = d.tasks.some(x => x.cat === c);
+        box.append(el("div", { class: "lrow todo-row" }, inp,
+          i > 0 && el("button", { class: "ghost", title: "Move up", onclick: () => { cats.splice(i - 1, 0, cats.splice(i, 1)[0]); changed(); render(); } }, "↑"),
+          el("button", { class: "ghost xbtn", title: used ? "Has to-dos in it" : "Delete", disabled: used || cats.length < 2, onclick: () => { cats.splice(i, 1); changed(); render(); } }, "×")));
+      });
+      const add = el("input", { type: "text", class: "todo", placeholder: "New category, then Enter" });
+      add.onkeydown = e => { if (e.key === "Enter" && add.value.trim()) { const v = add.value.trim(); if (!cats.includes(v)) cats.push(v); changed(); render(); } };
+      box.append(el("div", { class: "lrow todo-row" }, el("span", { class: "num-badge add" }, "＋"), add));
+      wrap.append(box);
+    }
+    const shown = (taskFilter === "all" ? open : taskFilter === "due" ? open.filter(x => x.due && x.due <= t) : open.filter(x => x.cat === taskFilter)).sort(taskSort);
+    if (!d.tasks.length) wrap.append(el("div", { class: "msec" }, el("p", {}, "No to-dos yet. Type one above, pick a category (Personal, Business, Home…) and, if it has a deadline, a date. Then tap ", el("b", {}, "Add"), "."),
+      el("p", { class: "small" }, "To-dos with a date show on the Today page when they're due. Tap a category above to see only that one.")));
+    else if (!shown.length) wrap.append(el("div", { class: "msec" }, el("p", { class: "small" }, "Nothing open here. 🎉")));
+    else if (taskFilter === "all") {
+      for (const c of [...cats, ...new Set(shown.map(x => x.cat).filter(c => !cats.includes(c)))]) {
+        const list = shown.filter(x => x.cat === c); if (!list.length) continue;
+        const sec = el("div", { class: "msec" }, el("h3", {}, `${c} (${list.length})`));
+        for (const x of list) sec.append(taskRow(x, t));
+        wrap.append(sec);
+      }
+    } else { const sec = el("div", { class: "msec" }); for (const x of shown) sec.append(taskRow(x, t)); wrap.append(sec); }
+    const done = d.tasks.filter(x => x.done && (taskFilter === "all" || taskFilter === "due" || x.cat === taskFilter)).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+    if (done.length) {
+      const sec = el("div", { class: "msec" }, el("div", { class: "lrow" },
+        el("button", { class: "ghost", onclick: () => { showDone = !showDone; render(); } }, (showDone ? "▾ " : "▸ ") + `Done (${done.length})`), el("span", { class: "grow" }),
+        showDone && el("button", { class: "ghost", onclick: () => { if (!confirm(`Clear ${done.length} finished to-do${done.length > 1 ? "s" : ""}?`)) return; d.tasks = d.tasks.filter(x => !done.includes(x)); changed(); render(); } }, "Clear done")));
+      if (showDone) for (const x of done) sec.append(taskRow(x, t));
+      wrap.append(sec);
+    }
+    return wrap;
+  }
+  function tasksText() {
+    const t = todayKey(), d = D(), lines = ["MY TO-DOS (today is " + longDate(t) + ")"];
+    for (const c of d.taskCats) {
+      const l = d.tasks.filter(x => !x.done && x.cat === c).sort(taskSort); if (!l.length) continue;
+      lines.push("", c.toUpperCase()); for (const x of l) lines.push("- " + x.text + (x.due ? " (due " + shortDate(x.due) + (x.due < t ? ", overdue" : "") + ")" : ""));
+    }
+    const dn = d.tasks.filter(x => x.done); if (dn.length) { lines.push("", "DONE RECENTLY"); for (const x of dn.slice(-15)) lines.push("- " + x.text + " [" + x.cat + "]"); }
+    return lines.join("\n");
+  }
+
   /* ---------- shell ---------- */
   function render() {
     const root = $("planner"); if (!root || !host.getData()) return;
     if (page === "today") rollover();   // also catches the app being left open past midnight
     const sc = root.querySelector(".mbody"), top = sc ? sc.scrollTop : 0;
     root.innerHTML = "";
-    const body = page === "today" ? todayPage() : page === "goals" ? goalsPage() : page === "compass" ? compassPage() : habitsPage();
+    const body = page === "today" ? todayPage() : page === "goals" ? goalsPage() : page === "compass" ? compassPage() : page === "tasks" ? tasksPage() : habitsPage();
     root.append(body); body.scrollTop = top;
   }
   const show = p => host.select(p);   // switch via the nav so the sidebar highlight follows
@@ -755,6 +884,7 @@ window.VaultPlanner = (() => {
     show(p) { if (p !== page) { viewDay = null; editing = null; if (p === "goals" && page !== "today") gPeriod = null; } page = p; rollover(); render(); },
     clear() { const r = $("planner"); if (r) r.innerHTML = ""; viewDay = null; editing = null; },
     rollover: () => rollover(),
+    openTasks: () => (host && host.getData() ? openTasks().length : 0),
     areas: () => (host && host.getData() ? areas() : []),
     startPractice: (t, a, f) => startPractice(t, a, f),
     sectionFeedback: sec => { const n = host.getData().items.filter(i => !i.deleted && i.section === sec).length; window.VaultCollection.feedback({ title: `All my ${(window.VaultCollection.SECTIONS[sec] || { label: { journal: "journal entries", notes: "notes" }[sec] }).label.toLowerCase()} (${n})`, text: sectionText(sec), history: fbStore("section:" + sec), save: () => changed() }); },

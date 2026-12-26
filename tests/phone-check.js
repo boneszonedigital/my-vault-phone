@@ -41,7 +41,12 @@ const SIZES = [
     // some content so every part shows
     await w.click('nav button[data-sec=habits]'); await w.click('text=＋ New habit'); await check('new habit form');
     await w.fill('.hform input[type=text]', 'Walk twenty minutes every morning'); await w.click('text=Add habit');
-    for (const sec of ['today', 'habits', 'goals', 'journal', 'notes']) { await w.click(`nav button[data-sec=${sec}]`); await w.waitForTimeout(150); await check(sec + ' page'); }
+    // To-dos: add one with a category and a date, then check every view
+    await w.click('nav button[data-sec=tasks]'); await w.waitForTimeout(150); await check('To-dos page (empty)');
+    await w.fill('#task-new', 'Call the dentist about the cleaning appointment'); await w.click('.taskadd button.primary'); await w.waitForTimeout(150);
+    await w.click('text=＋ Add / edit categories'); await check('To-dos categories editor'); await w.click('text=＋ Add / edit categories');
+    await check('To-dos page (with items)');
+    for (const sec of ['today', 'tasks', 'habits', 'goals', 'journal', 'notes']) { await w.click(`nav button[data-sec=${sec}]`); await w.waitForTimeout(150); await check(sec + ' page'); }
     await w.click('#more-btn'); await w.waitForTimeout(150); await check('⋯ More menu');
     const odTop = await w.evaluate(() => { const r = document.getElementById('od-btn').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
     if (!odTop) problems.push(`${size.name} · ⋯ More menu: Connect OneDrive is not on screen when the menu opens`);

@@ -283,7 +283,7 @@ function setSection(sec) {
   window.VaultPlanner.clear();
   renderList(); renderEditor();
 }
-const PANES = ["today", "habits", "goals", "compass"];
+const PANES = ["today", "tasks", "habits", "goals", "compass"];
 const isPane = () => section === "money" || PANES.includes(section);
 window.VaultPlanner.init({
   unlock: what => askUnlock(what),
@@ -319,6 +319,7 @@ function renderCounts() {
   const t = today(), d = S.data, rec = d.today && d.today.days[t];
   const left = rec ? rec.top.filter(x => !x.done && !x.movedTo && x.text.trim()).length : 0;
   $("c-today").textContent = left || "";
+  $("c-tasks").textContent = (d.tasks || []).filter(x => !x.done).length || "";
   const dow = new Date(t + "T00:00:00").getDay();
   const hl = (d.habits || []).filter(h => !h.archived && h.created <= t && (!h.days || !h.days.length || h.days.includes(dow)) && !h.log[t]).length;
   $("c-habits").textContent = hl || "";

@@ -13,7 +13,7 @@ window.VaultSync = (() => {
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/special/approot";
   const GRAPH_ITEM = "https://graph.microsoft.com/v1.0/me/drive/items/";
   const SHARE = new Set(["journal", "notes", "quotes", "learned", "recordings", "books"]);
-  const PK = ["today", "habits", "goals", "compass", "feedback"];   // the phone's "planner" record
+  const PK = ["today", "habits", "goals", "compass", "feedback", "tasks", "taskCats"];   // the phone's "planner" record
   const ITER = 600000;
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = buf => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
@@ -104,6 +104,8 @@ window.VaultSync = (() => {
       const o = (O.habits || []).find(x => x.id === h.id); return o && o !== h ? { ...h, log: { ...(o.log || {}), ...(h.log || {}) } } : h;
     });
     out.goals = byId(O.goals, N.goals, false);
+    if (N.tasks || O.tasks) out.tasks = byId(O.tasks, N.tasks, false);
+    if (N.taskCats || O.taskCats) out.taskCats = [...new Set([...(N.taskCats || []), ...(O.taskCats || [])])];
     const days = {}, od = (O.today && O.today.days) || {}, nd = (N.today && N.today.days) || {};
     for (const k of new Set([...Object.keys(od), ...Object.keys(nd)])) {
       const a = od[k], b = nd[k];

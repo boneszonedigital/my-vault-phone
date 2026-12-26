@@ -290,3 +290,14 @@ nav .tools button.odbig { color: #fff; background: var(--accent); border-radius:
 @media (max-width: 760px) { #editor .bar { flex-wrap: wrap; row-gap: 6px; } #editor .bar .status { flex: 1 1 100%; order: 9; font-size: 12px; } }
 
 .odstate { padding: 10px 12px; margin-bottom: 6px; border-radius: 10px; background: var(--sel); font-weight: 600; font-size: 15px; }
+
+/* 📋 To-dos */
+.taskrow { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.taskrow:last-child { border-bottom: none; }
+.tmeta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 34px; margin-top: 4px; }
+.tmeta .psel { max-width: 100%; min-width: 0; }
+.tmeta input.tdate { width: auto; }
+.taskadd .tmeta { padding-left: 0; }
+.badge.due-late { color: #fff; background: #c0392b; border-color: #c0392b; }
+.badge.due-today { background: var(--sel); border-color: var(--accent); font-weight: 600; }
+.tmeta .psel, .tmeta input.tdate { width: auto; flex: 0 1 auto; }
