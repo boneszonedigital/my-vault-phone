@@ -510,6 +510,7 @@ window.VaultPlanner = (() => {
       };
       inp.dataset.mline = a.id;
       inp.onblur = () => setTimeout(() => {   // show/hide the evening check, without losing your place
+        if (!host.getData()) return;            // locked meanwhile
         if (k > todayKey() || !!document.querySelector("#planner .evening") === lines(dayRec(k, false)).length > 0) return;
         const ae = document.activeElement, ml = ae && ae.dataset && ae.dataset.mline, eid = ae && ae.id;
         if (ae && ae !== document.body && !ml && !eid) return;

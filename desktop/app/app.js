@@ -93,6 +93,7 @@ const urlCache = new Map(); // photo id -> blob URL (decrypted, in memory only)
 
 function persistSoon() {
   dirty = true;
+  if (window.VaultSync.isOn()) window.VaultSync.soon();
   $("save-status").textContent = "Saving…";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(persist, 600);
@@ -195,7 +196,47 @@ function enterApp() {
   $("pw1").value = ""; $("pw2").value = "";
   setSection("today");
   bumpActivity();
+  odMenu(); window.VaultSync.start();
 }
+// ---------- OneDrive sync with the phone ----------
+function odMenu() {
+  const on = window.VaultSync.isOn();
+  $("od-connect").classList.toggle("hidden", on);
+  $("od-syncnow").classList.toggle("hidden", !on);
+  $("od-off").classList.toggle("hidden", !on);
+}
+let odState = "off";
+window.VaultSync.init({
+  getS: () => S,
+  persist: () => { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(persist, 300); },
+  isEditing: id => id === currentId && !!saveTimer,
+  askPassword: (t, x) => askPassword(t, x),
+  verifyPassword: async pw => { try { await openContainer(await window.vaultFS.read(), pw); return true; } catch { return false; } },
+  status: (text, state) => {
+    odState = state; const b = $("od-status");
+    b.textContent = text; b.className = "odstat " + (state || "") + (text ? "" : " hidden");
+  },
+  applied: (ids, planner) => {
+    renderCounts();
+    if (planner && PANES.includes(section)) window.VaultPlanner.show(section);
+    if (!PANES.includes(section) && section !== "money") {
+      renderList();
+      if (currentId && !S.data.items.find(i => i.id === currentId)) currentId = null;
+      if (!currentId || ids.has(currentId)) renderEditor();
+    }
+  },
+});
+$("od-connect").onclick = async () => {
+  if (!confirm("Connect OneDrive?\n\nA Microsoft sign-in window opens. Then your journal, notes, quotes, lessons, recordings, books, Today, Habits, Goals and Compass sync with your phone, always encrypted.\n\nPersonal Info and Money stay on this computer only.")) return;
+  if (await window.VaultSync.connect()) toast("☁️ Connected. Your phone and computer now share My Vault.", 6000);
+  odMenu();
+};
+$("od-syncnow").onclick = () => window.VaultSync.sync();
+$("od-off").onclick = async () => {
+  if (!confirm("Stop syncing with OneDrive? Everything stays on this computer. (Your phone keeps its copy too.)")) return;
+  await window.VaultSync.disconnect(); odMenu();
+};
+$("od-status").onclick = () => odState === "signin" ? window.VaultSync.reconnect() : window.VaultSync.sync();
 
 async function lockNow(msg) {
   if (saveTimer || dirty) await persist();
@@ -249,7 +290,7 @@ window.VaultPlanner.init({
   toast: m => toast(m),
   addNote: note => { S.data.items.push(note); persistSoon(); renderCounts(); },
   getData: () => S && S.data,
-  changed: () => { persistSoon(); renderCounts(); },
+  changed: () => { if (S) S.data.plannerUpdated = Date.now(); persistSoon(); renderCounts(); },
   select: sec => setSection(sec),
   openItem: id => { const it = S.data.items.find(i => i.id === id); if (!it) return; setSection(it.section); currentId = id; renderList(); renderEditor(); },
   newJournal: date => { setSection("journal"); newEntry(); const it = cur(); if (date && it.date !== date) { it.date = date; it.title = autoTitle(it); renderList(); renderEditor(); } },

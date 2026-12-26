@@ -372,6 +372,7 @@ async function reconnect() {
   await flushSaves();
   if (TEST) return signIn();
   if (!msalApp) await initMsal();
+  try { await flushSaves(); } catch {}
   await msalApp.acquireTokenRedirect({ scopes: SCOPES, account: account || undefined });
 }
 window.addEventListener("online", () => scheduleSync(1000));
@@ -498,6 +499,7 @@ $("od-btn").onclick = async () => {
   if (!confirm("Connect OneDrive?\n\nYou'll sign in with your Microsoft account. Then unlock My Vault again, and everything on this phone is uploaded to your OneDrive, still encrypted with your password.")) return;
   if (!clientId()) return alert("OneDrive isn't set up in this version yet.");
   localStorage.setItem("connectPending", "1");
+  try { await flushSaves(); } catch {}
   try { if (!msalApp) await initMsal(); await signIn(); }
   catch (e) { localStorage.removeItem("connectPending"); alert("Sign-in didn't start: " + (e.errorMessage || e.message)); }
 };

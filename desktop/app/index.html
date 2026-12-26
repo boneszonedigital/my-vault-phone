@@ -43,6 +43,9 @@
     <div class="spacer"></div>
     <div class="tools">
       <div id="settings-menu" class="hidden">
+      <button id="od-connect">☁️ Connect OneDrive (sync with phone)</button>
+      <button id="od-syncnow" class="hidden">🔄 Sync now</button>
+      <button id="od-off" class="hidden">Disconnect OneDrive</button>
       <button id="backup-btn">💾 Save a backup copy</button>
       <button id="restore-btn2">📂 Restore a backup</button>
       <button id="import-btn">📥 Import from browser version</button>
@@ -52,6 +55,7 @@
       <button id="chpw-btn">🔑 Change password</button>
       <button id="help-btn">ℹ️ How to update My Vault</button>
       </div>
+      <button id="od-status" class="odstat hidden"></button>
       <div class="toolrow">
         <button id="settings-btn">⚙️ Settings</button>
         <button id="lock-now" title="Lock now (Ctrl+L)">🔒 Lock</button>
@@ -147,6 +151,7 @@
 </dialog>
 
 <script src="money.js"></script>
+<script src="sync.js"></script>
 <script src="collection.js"></script>
 <script src="planner.js"></script>
 <script src="app.js"></script>

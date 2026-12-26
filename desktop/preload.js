@@ -16,3 +16,9 @@ contextBridge.exposeInMainWorld("vaultFS", {
   savePdf: (html, name) => ipcRenderer.invoke("doc:pdf", { html, name }),
   onLock: fn => ipcRenderer.on("vault:lock", () => fn()),
 });
+contextBridge.exposeInMainWorld("oneDrive", {
+  signIn: () => ipcRenderer.invoke("od:signin"),
+  signOut: () => ipcRenderer.invoke("od:signout"),
+  status: () => ipcRenderer.invoke("od:status"),
+  req: r => ipcRenderer.invoke("od:req", r),               // { method, url, body, type } -> { status, body }
+});

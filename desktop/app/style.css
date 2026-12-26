@@ -344,3 +344,8 @@ dialog .actions .grow { flex: 1; }
 #editor .bar, #editor .body { flex-shrink: 0; }
 #edit-wrap { display: flex; flex-direction: column; } #editor > #edit-wrap { flex-shrink: 0; } #edit-wrap.hidden { display: none; }
 #editor .bar { height: auto; overflow: visible; border-radius: 0; background: var(--bg); }
+
+/* OneDrive status */
+nav .tools button.odstat { font-size: 12px; color: var(--muted); padding: 4px 10px; }
+nav .tools button.odstat.ok { color: #3a7d52; }
+nav .tools button.odstat.warn, nav .tools button.odstat.signin { color: #b4542d; }

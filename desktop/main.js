@@ -2,7 +2,8 @@
 // My Vault — main process.
 // Owns the window and the one encrypted file on disk. All encryption/decryption
 // happens in the window (renderer); this process only ever sees ciphertext.
-const { app, BrowserWindow, ipcMain, dialog, shell, session, powerMonitor, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, session, powerMonitor, Menu, safeStorage } = require("electron");
+const nodeCrypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 
@@ -258,5 +259,95 @@ ipcMain.handle("doc:pdf", async (_e, { html, name }) => {
     return { ok: true, path: target };
   } finally {
     w.destroy();
+  }
+});
+
+
+// ---------- OneDrive (sync with the phone) ----------
+// The window never touches the internet. It hands this process already-encrypted files,
+// and this process sends them to the app's own OneDrive folder (OneDrive › Apps › My Vault).
+// Sign-in happens in a separate Microsoft window; only a sign-in token is kept on this computer.
+const OD_CLIENT_ID = "826d9e64-e068-4a98-ba95-897f06dafe64";
+const OD_AUTH = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
+const OD_SCOPE = "Files.ReadWrite.AppFolder offline_access";
+const OD_REDIRECT = "http://localhost";
+const OD_TEST = process.env.MYVAULT_TEST_GRAPH || "";     // automated tests only: a fake OneDrive
+const TOKEN_FILE = () => path.join(app.getPath("userData"), "onedrive-token.bin");
+let odTok = null, odRTmem = null;
+const b64url = b => b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function readRT() {
+  if (odRTmem) return odRTmem;
+  try { const b = fs.readFileSync(TOKEN_FILE()); return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null; } catch { return null; }
+}
+function saveRT(rt) {
+  odRTmem = rt;
+  try { if (safeStorage.isEncryptionAvailable()) { fs.mkdirSync(path.dirname(TOKEN_FILE()), { recursive: true }); fs.writeFileSync(TOKEN_FILE(), safeStorage.encryptString(rt)); } } catch {}
+}
+function clearRT() { odRTmem = null; odTok = null; try { fs.unlinkSync(TOKEN_FILE()); } catch {} }
+async function tokenRequest(params) {
+  const r = await fetch(OD_AUTH + "/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: OD_CLIENT_ID, scope: OD_SCOPE, redirect_uri: OD_REDIRECT, ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error_description || j.error || "Sign-in failed"); e.code = j.error; throw e; }
+  if (j.refresh_token) saveRT(j.refresh_token);
+  odTok = { at: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return odTok.at;
+}
+async function accessToken() {
+  if (OD_TEST) { if (!odRTmem) throw new Error("NEEDS_SIGNIN"); return "TESTTOKEN"; }
+  if (odTok && odTok.exp > Date.now() + 60000) return odTok.at;
+  const rt = readRT(); if (!rt) throw new Error("NEEDS_SIGNIN");
+  try { return await tokenRequest({ grant_type: "refresh_token", refresh_token: rt }); }
+  catch (e) { if (e.code === "invalid_grant" || e.code === "interaction_required") clearRT(); throw new Error(e.code ? "NEEDS_SIGNIN" : e.message); }
+}
+async function odSignIn() {
+  if (OD_TEST) { odRTmem = "test"; return { ok: true }; }
+  const verifier = b64url(nodeCrypto.randomBytes(32));
+  const challenge = b64url(nodeCrypto.createHash("sha256").update(verifier).digest());
+  const state = b64url(nodeCrypto.randomBytes(16));
+  const url = OD_AUTH + "/authorize?" + new URLSearchParams({ client_id: OD_CLIENT_ID, response_type: "code", redirect_uri: OD_REDIRECT,
+    scope: OD_SCOPE, code_challenge: challenge, code_challenge_method: "S256", state, prompt: "select_account" });
+  const ses = session.fromPartition("mslogin");
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  const w = new BrowserWindow({ parent: win || undefined, modal: !!win, width: 520, height: 720, title: "Sign in to OneDrive", autoHideMenuBar: true,
+    webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  const res = await new Promise(resolve => {
+    let done = false;
+    ses.webRequest.onBeforeRequest({ urls: ["http://localhost/*", "http://localhost/"] }, (d, cb) => {
+      cb({ cancel: true });
+      if (done) return; done = true;
+      const u = new URL(d.url);
+      if (u.searchParams.get("state") !== state) resolve({ error: "Sign-in didn't match. Try again." });
+      else if (u.searchParams.get("error")) resolve({ error: u.searchParams.get("error_description") || u.searchParams.get("error") });
+      else resolve({ code: u.searchParams.get("code") });
+      setImmediate(() => { if (!w.isDestroyed()) w.close(); });
+    });
+    w.on("closed", () => { if (!done) { done = true; resolve({ error: "closed" }); } });
+    w.loadURL(url);
+  });
+  ses.webRequest.onBeforeRequest(null);
+  ses.clearStorageData().catch(() => {});
+  if (res.error) return { ok: false, error: res.error };
+  try { await tokenRequest({ grant_type: "authorization_code", code: res.code, code_verifier: verifier }); return { ok: true }; }
+  catch (e) { return { ok: false, error: e.message }; }
+}
+ipcMain.handle("od:signin", () => odSignIn());
+ipcMain.handle("od:signout", () => { clearRT(); return true; });
+ipcMain.handle("od:status", () => ({ connected: OD_TEST ? !!odRTmem : !!readRT() }));
+ipcMain.handle("od:req", async (_e, req) => {
+  const { method = "GET", url, body, type } = req || {};
+  if (typeof url !== "string" || !url.startsWith("https://graph.microsoft.com/v1.0/me/drive/")) throw new Error("Not allowed");
+  if (!["GET", "PUT", "DELETE"].includes(method)) throw new Error("Not allowed");
+  const target = OD_TEST ? OD_TEST + url.slice("https://graph.microsoft.com".length) : url;
+  for (let tries = 0; ; tries++) {
+    let t;
+    try { t = await accessToken(); } catch (e) { return { status: 401, needsSignIn: e.message === "NEEDS_SIGNIN", error: e.message }; }
+    let r;
+    try { r = await fetch(target, { method, headers: { Authorization: "Bearer " + t, ...(type ? { "Content-Type": type } : {}) }, body: body != null ? Buffer.from(body) : undefined }); }
+    catch (e) { if (tries < 2) { await new Promise(s => setTimeout(s, 1500 * (tries + 1))); continue; } return { status: 0, error: "offline" }; }
+    if (r.status === 401 && tries < 1) { odTok = null; continue; }
+    if ((r.status === 429 || r.status >= 500) && tries < 4) { await new Promise(s => setTimeout(s, (parseInt(r.headers.get("retry-after")) || 2 ** tries) * 1000)); continue; }
+    return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) };
   }
 });
