@@ -36,3 +36,9 @@
 - Bump the "Version N" text in index.html together with CACHE in sw.js, so the person can tell which version they have.
 - Run every test for both apps (phone + computer), including a phone-plus-computer sync test against a fake OneDrive.
 - Look at screenshots of what you changed at phone size, with large text.
+
+## Next up (agreed 2026-12-26)
+- 🔔 "Remind me" button on each To-do: pick a date/time, then add it to the phone's calendar (Google Calendar
+  link and/or .ics download) so the calendar alerts them. They're fine with the to-do text being in their calendar.
+  Computer version: 1.10 (one zip). Phone: next Version number.
+- They may rename the Compass areas to Health, Wealth, Relationships, Personal enrichment themselves (no code change).
