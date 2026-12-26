@@ -25,15 +25,14 @@
       <div class="err" id="client-err"></div>
       <button class="primary wide" id="client-save">Continue</button>
       <p class="small">You only do this once per device. The setup guide shows where to find it.</p>
-      <p class="small gap-top">Not ready to set up syncing?</p>
-      <button class="wide" id="local-btn">📱 Use on this phone only for now</button>
     </div>
 
     <div id="st-connect" class="hidden">
-      <p>Step 2 of 2: connect your OneDrive. Your diary is encrypted on this device <b>before</b> it's uploaded. Microsoft only ever stores scrambled data.</p>
+      <p>Connect your OneDrive so your phone and computer share My Vault. Your diary is encrypted on this device <b>before</b> it's uploaded. Microsoft only ever stores scrambled data.</p>
       <button class="primary wide" id="connect-btn">Connect OneDrive</button>
       <div class="err" id="connect-err"></div>
-      <p class="small"><button class="linkish" id="change-client">Change client ID</button></p>
+      <p class="small gap-top">Not ready to set up syncing?</p>
+      <button class="wide" id="local-btn">📱 Use on this phone only for now</button>
     </div>
 
     <div id="st-wait" class="hidden"><p id="wait-msg">Checking your OneDrive…</p></div>
@@ -87,6 +86,7 @@
         <button class="sec2" data-sec="recordings">🎧 Recordings</button>
         <button class="sec2" data-sec="books">📕 Books</button>
       </div>
+      <button id="od-btn" class="hidden">☁️ Connect OneDrive (back up and sync)</button>
       <button id="sync-btn">🔄 Sync now</button>
       <button id="import-btn">📥 Import entries from a backup</button>
       <button id="backup-btn">💾 Download a backup</button>

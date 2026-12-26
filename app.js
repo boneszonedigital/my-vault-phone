@@ -413,7 +413,7 @@ $("client-save").onclick = () => {
   localStorage.setItem("clientId", v); location.reload();
 };
 $("local-btn").onclick = () => { localStorage.setItem("localOnly", "1"); start(); };
-$("change-client").onclick = () => { localStorage.removeItem("clientId"); location.reload(); };
+if ($("change-client")) $("change-client").onclick = () => { localStorage.removeItem("clientId"); location.reload(); };
 $("connect-btn").onclick = async () => {
   $("connect-btn").disabled = true;
   try { await signIn(); } catch (e) { $("connect-err").textContent = e.errorMessage || e.message; $("connect-btn").disabled = false; }
@@ -484,11 +484,39 @@ async function enterApp(raw) {
   }
   $("pw1").value = ""; $("join-pw").value = ""; $("new-pw1").value = ""; $("new-pw2").value = "";
   addGuideNote();
+  $("od-btn").classList.toggle("hidden", !localOnly());
   show("app");
   setSection(section || "today");
   bumpActivity();
   setSync("idle", "☁ …");
+  if (localOnly() && localStorage.getItem("connectPending") === "1") await finishConnect();
   sync();
+}
+// A phone that started "on this phone only" joins OneDrive: everything on it is uploaded (still encrypted).
+$("od-btn").onclick = async () => {
+  closeMore();
+  if (!confirm("Connect OneDrive?\n\nYou'll sign in with your Microsoft account. Then unlock My Vault again, and everything on this phone is uploaded to your OneDrive, still encrypted with your password.")) return;
+  if (!clientId()) return alert("OneDrive isn't set up in this version yet.");
+  localStorage.setItem("connectPending", "1");
+  try { if (!msalApp) await initMsal(); await signIn(); }
+  catch (e) { localStorage.removeItem("connectPending"); alert("Sign-in didn't start: " + (e.errorMessage || e.message)); }
+};
+async function finishConnect() {
+  if (!signedIn()) { localStorage.removeItem("connectPending"); const ae = sessionStorage.getItem("authError"); sessionStorage.removeItem("authError"); alert("OneDrive sign-in didn't finish" + (ae ? ": " + ae : ".") + " Nothing changed. You can try again from ⋯ More."); return; }
+  try {
+    const remote = await odGetJSON("meta.json");
+    if (remote && remote.data.wkey !== (await dbGet("kv", "meta")).wkey) {
+      localStorage.removeItem("connectPending");
+      alert("There's already a different vault in your OneDrive, so nothing was changed. Ask Claude for help before trying again.");
+      return;
+    }
+    localStorage.removeItem("localOnly"); localStorage.removeItem("connectPending");
+    $("od-btn").classList.add("hidden");
+    toast("☁️ Connected. Uploading your vault to OneDrive (encrypted)…", 6000);
+  } catch (e) {
+    alert("Couldn't reach OneDrive (" + (e.message || e) + "). Check your internet and try again from ⋯ More.");
+    localStorage.removeItem("connectPending");
+  }
 }
 // Today / Habits / Goals live in one encrypted record (id "planner"), saved and synced like an entry.
 function plannerRec() {
