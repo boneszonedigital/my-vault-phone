@@ -254,6 +254,8 @@ let syncing = null, syncAgain = false, syncTimer = null, lastSync = 0, syncState
 function scheduleSync(ms = 3000) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(), ms); }
 function setSync(state, text) {
   syncState = state;
+  const os = $("od-state");
+  if (os) { os.classList.toggle("hidden", needsConnect()); os.textContent = "☁️ Connected to OneDrive · " + text.replace(/^☁\s*/, ""); }
   const p = $("sync-pill"); p.textContent = text; p.className = "sync-pill " + (state === "ok" ? "ok" : state === "warn" ? "warn" : "");
 }
 function syncLabel() {
